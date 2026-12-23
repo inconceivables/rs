@@ -1,3 +1,4 @@
+# Release 2026-12-23: auto-reload config, session-level private dedupe, rate-limit cooldown
 import copy
 import logging
 import os
