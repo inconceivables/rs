@@ -16,31 +16,27 @@ if errorlevel 1 (
   exit /b 1
 )
 
-where uv >nul 2>nul
-if errorlevel 1 (
-  echo [1/6] Installing uv ...
-  python -m pip install uv -i https://pypi.tuna.tsinghua.edu.cn/simple
-) else (
-  echo [1/6] uv found
-)
+echo Python version:
+python -c "import sys;print(sys.version)"
+echo.
 
-echo [2/6] Syncing dependencies ...
-uv sync
+echo [1/5] Installing build dependencies via pip ...
+python -m pip install --disable-pip-version-check -i https://pypi.tuna.tsinghua.edu.cn/simple pyinstaller pillow questionary==2.0.1 requests==2.31.0 qrcode==7.4.2 toml==0.10.2 tinydb pycryptodome==3.19.0 certifi python-dotenv==1.0.0
 if errorlevel 1 goto :failed
 
-echo [3/6] Generating icon.ico ...
-uv run python -c "from PIL import Image; Image.open('icon.png').save('icon.ico')"
+echo [2/5] Generating icon.ico ...
+python -c "from PIL import Image; Image.open('icon.png').save('icon.ico')"
 if errorlevel 1 goto :failed
 
-echo [4/6] Building main.exe ...
-uv run pyinstaller --clean main.spec
+echo [3/5] Building main.exe ...
+python -m PyInstaller --clean main.spec
 if errorlevel 1 goto :failed
 
-echo [5/6] Building config_console.exe ...
-uv run pyinstaller -F -n config_console --hidden-import toml config_server.py
+echo [4/5] Building config_console.exe ...
+python -m PyInstaller -F -n config_console --hidden-import toml config_server.py
 if errorlevel 1 goto :failed
 
-echo [6/6] Assembling WindowsRelease ...
+echo [5/5] Assembling WindowsRelease ...
 if not exist "WindowsRelease" mkdir "WindowsRelease"
 copy /Y "dist\main.exe" "WindowsRelease\" >nul
 copy /Y "dist\config_console.exe" "WindowsRelease\" >nul
