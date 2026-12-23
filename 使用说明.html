@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>微信视频号助手 · Windows 版使用说明</title>
+<style>
+  :root{
+    --ink:#1c2430; --muted:#64748b; --line:#e3e8ef; --bg:#f5f7fa;
+    --card:#ffffff; --brand:#07a05a; --brand-soft:#e9f8f0;
+    --blue:#2563eb; --blue-soft:#eef4ff; --warn:#b45309; --warn-soft:#fff7e8;
+    --danger:#b42318; --danger-soft:#fef1f0; --code:#f2f5f9;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei","PingFang SC",sans-serif;
+    font-size:15px;line-height:1.75;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:900px;margin:0 auto;padding:32px 20px 80px}
+  header.hero{background:linear-gradient(135deg,#07a05a,#0b7d8e);color:#fff;
+    border-radius:16px;padding:34px 36px;box-shadow:0 8px 26px rgba(7,120,90,.16)}
+  header.hero .tag{display:inline-block;font-size:12px;letter-spacing:.08em;
+    background:rgba(255,255,255,.18);padding:4px 10px;border-radius:20px;margin-bottom:12px}
+  header.hero h1{margin:0 0 8px;font-size:28px;letter-spacing:.02em}
+  header.hero p{margin:0;opacity:.92;font-size:14px}
+  .meta{margin-top:18px;font-size:13px;opacity:.9}
+  nav.toc{background:var(--card);border:1px solid var(--line);border-radius:12px;
+    padding:16px 22px;margin:22px 0 28px}
+  nav.toc b{display:block;font-size:13px;color:var(--muted);letter-spacing:.06em;margin-bottom:8px}
+  nav.toc a{display:inline-block;margin:4px 18px 4px 0;color:var(--blue);text-decoration:none;font-size:14px}
+  nav.toc a:hover{text-decoration:underline}
+  section{background:var(--card);border:1px solid var(--line);border-radius:12px;
+    padding:24px 28px;margin-bottom:18px;box-shadow:0 1px 3px rgba(20,30,50,.03)}
+  h2{font-size:20px;margin:0 0 16px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+  h2 .num{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;
+    background:var(--brand-soft);color:var(--brand);border-radius:8px;font-size:15px;margin-right:10px}
+  h3{font-size:16px;margin:22px 0 8px}
+  p{margin:10px 0}
+  ul,ol{margin:10px 0;padding-left:24px}
+  li{margin:6px 0}
+  code{background:var(--code);padding:2px 6px;border-radius:5px;font-size:13px;
+    font-family:"SFMono-Regular",Consolas,"Courier New",monospace;color:#0f4c81;word-break:break-all}
+  pre{background:#1e293b;color:#e8eef7;border-radius:9px;padding:14px 16px;overflow-x:auto;
+    font-size:12.5px;line-height:1.6;font-family:"SFMono-Regular",Consolas,monospace}
+  pre code{background:none;color:inherit;padding:0}
+  .box{border-radius:9px;padding:13px 16px;margin:14px 0;font-size:14px;border-left:4px solid}
+  .box p{margin:4px 0}
+  .box.info{background:var(--blue-soft);border-color:var(--blue)}
+  .box.warn{background:var(--warn-soft);border-color:var(--warn)}
+  .box.danger{background:var(--danger-soft);border-color:var(--danger)}
+  .box.ok{background:var(--brand-soft);border-color:var(--brand)}
+  .box b{display:block;margin-bottom:3px}
+  table{width:100%;border-collapse:collapse;margin:14px 0;font-size:14px}
+  th,td{border:1px solid var(--line);padding:9px 12px;text-align:left;vertical-align:top}
+  th{background:#f8fafc;font-weight:600;color:#334155}
+  td code{white-space:nowrap}
+  .step{display:flex;gap:14px;margin:16px 0}
+  .step .dot{flex:0 0 26px;height:26px;border-radius:50%;background:var(--brand);color:#fff;
+    display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;margin-top:2px}
+  .step .body{flex:1}
+  .step .body b{font-size:15px}
+  .step .body p{margin:4px 0}
+  .kbd{display:inline-block;border:1px solid #cbd5e1;border-bottom-width:2px;border-radius:5px;
+    padding:0 6px;background:#fff;font-size:12.5px;font-family:Consolas,monospace}
+  footer{text-align:center;color:var(--muted);font-size:13px;margin-top:30px}
+  .pill{display:inline-block;background:var(--brand-soft);color:var(--brand);
+    font-size:12px;padding:2px 9px;border-radius:20px;margin-left:6px;font-weight:600}
+  @media print{
+    body{background:#fff;font-size:12pt}
+    .wrap{max-width:none;padding:0}
+    nav.toc{display:none}
+    section,header.hero{box-shadow:none;break-inside:avoid;page-break-inside:avoid}
+    header.hero{background:#07a05a !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    .box,th,pre{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  }
+  @media(max-width:640px){.wrap{padding:16px 12px 40px}header.hero{padding:24px}section{padding:18px 16px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="hero">
+  <span class="tag">WINDOWS · 用户手册</span>
+  <h1>微信视频号助手 · 使用说明</h1>
+  <p>从解压、放行、配置话术，到扫码绑定自己的视频号、验证自动回复 —— 照着做一遍即可。</p>
+  <div class="meta">适用：Windows 10 / 11（64 位） · 无需安装 Python 或 uv · 全程约 5 分钟</div>
+</header>
+
+<nav class="toc">
+  <b>目录</b>
+  <a href="#s0">0. 包里有什么</a>
+  <a href="#s1">1. 解压与放行</a>
+  <a href="#s2">2. 先改自动回复</a>
+  <a href="#s3">3. 扫码绑定账号</a>
+  <a href="#s4">4. 验证功能</a>
+  <a href="#s5">5. 日常操作</a>
+  <a href="#s6">6. 常见问题</a>
+  <a href="#s7">7. 安全与合规</a>
+</nav>
+
+<section id="s0">
+  <h2><span class="num">0</span>包里有什么</h2>
+  <p>解压后请把所有文件<strong>放在同一个文件夹里</strong>，不要随意移走或改名。程序按「当前目录」读取配置、图标和登录凭据。</p>
+  <table>
+    <tr><th>文件</th><th>作用</th><th>要不要动</th></tr>
+    <tr><td><code>使用说明.html</code></td><td>本说明文档，双击用浏览器打开</td><td>只读</td></tr>
+    <tr><td><code>start.bat</code></td><td><strong>推荐启动入口</strong>，双击后自动切到本目录再启动主程序，窗口不会一闪而过</td><td>双击它</td></tr>
+    <tr><td><code>config_console.exe</code></td><td>网页配置台，双击后浏览器打开配置页面，可视化修改所有配置</td><td>双击它改配置</td></tr>
+    <tr><td><code>main.exe</code></td><td>主程序，负责扫码登录与自动任务（也可直接双击，但推荐用 start.bat）</td><td>不用单独动</td></tr>
+    <tr><td><code>config.toml</code></td><td>配置文件，也可直接用记事本编辑</td><td>按需修改</td></tr>
+    <tr><td><code>icon.png</code></td><td>私信发图时的默认图片素材</td><td>可替换</td></tr>
+  </table>
+  <div class="box info"><b>关于账号</b><p>发布包里<strong>不含任何登录信息</strong>。你第一次启动时会扫码登录自己的微信视频号，和提供软件的人的账号完全无关、互不影响。</p></div>
+  <div class="box warn"><b>怎么确认没拿错包</b><p>发布包里应该有 <code>main.exe</code> 和 <code>config_console.exe</code>。如果看到的是 <code>main.py</code>、<code>build_windows.bat</code>、<code>wx_video_sdk\</code> 源码目录和 <code>看这里.txt</code>，那是<strong>给制作者出包用的源码包</strong>，不是给用户的成品，双击 <code>start.bat</code> 会报 <code>'main.exe' is not recognized</code>。这种情况请先按出包流程生成发布包，或向提供方索要正确的发布包。</p></div>
+  <p>运行后，程序会在本文件夹自动生成这些目录/文件，属于你自己的数据：</p>
+  <table>
+    <tr><th>自动生成</th><th>内容</th></tr>
+    <tr><td><code>login_qrcode.png</code></td><td>首次登录用的二维码图片（450×450），登录成功后可删除</td></tr>
+    <tr><td><code>caches\</code></td><td>登录态缓存，例如 <code>caches\你的昵称.json</code>，之后启动免扫码</td></tr>
+    <tr><td><code>logs\</code></td><td>运行日志，排查问题看这里</td></tr>
+    <tr><td><code>视频数据\</code></td><td>数据报告 <code>report_*.txt</code> 与 <code>video_stats_*.csv</code></td></tr>
+  </table>
+</section>
+
+<section id="s1">
+  <h2><span class="num">1</span>解压与放行</h2>
+  <div class="step"><div class="dot">1</div><div class="body">
+    <b>先完整解压到一个固定文件夹</b>
+    <p>右键压缩包 →「全部解压缩」，例如放到 <code>D:\wx_video_sdk\</code>。<strong>不要在压缩软件的预览窗口里直接双击 exe</strong>，那样程序找不到同目录的 <code>config.toml</code>。建议路径不带空格和特殊符号。</p>
+  </div></div>
+  <div class="step"><div class="dot">2</div><div class="body">
+    <b>Windows 安全提示放行</b>
+    <p>程序未做数字签名，首次运行可能弹出蓝色窗口「Windows 已保护你的电脑」：点 <strong>更多信息</strong> → <strong>仍要运行</strong>。若杀毒软件报毒（PyInstaller 打包的程序常见误报），把它加入信任/允许列表即可。</p>
+  </div></div>
+  <div class="step"><div class="dot">3</div><div class="body">
+    <b>确认能正常启动</b>
+    <p>双击 <code>start.bat</code> 后应出现一个黑色命令行窗口，显示 <code>WeChat Channels Assistant - Launch</code> 等英文提示并停住（启动脚本用英文是为避开 Windows 终端的中文编码问题，程序运行日志仍是中文）。这属于正常状态，<strong>不要关闭窗口</strong>，程序需要一直开着才能自动干活。</p>
+  </div></div>
+  <div class="box warn"><b>建议顺序</b><p>第一次使用时，先把窗口按 <span class="kbd">Ctrl</span>+<span class="kbd">C</span> 停掉，做完第 2 步配置再正式启动 —— 因为配置只在程序启动时读取一次。</p></div>
+</section>
+
+<section id="s2">
+  <h2><span class="num">2</span>先改自动回复内容（推荐扫码前做）</h2>
+  <div class="box danger"><b>务必先替换示例话术</b><p>默认配置里带着演示用的评论回复、关键词 <code>666</code> 和 <code>https://example.com/product-*</code> 示例商品链接。不改成自己的内容就直接使用，会把这些示例文字自动发给你的粉丝。</p></div>
+  <div class="step"><div class="dot">1</div><div class="body">
+    <b>打开网页配置台</b>
+    <p>双击 <code>config_console.exe</code>，浏览器会自动打开 <code>http://127.0.0.1:8765</code>；若没自动打开，手动在浏览器地址栏输入这个地址。配置台窗口需要保持开启。</p>
+  </div></div>
+  <div class="step"><div class="dot">2</div><div class="body">
+    <b>改关键几项</b>
+    <p>页面分 5 个分组共 27 个字段，鼠标悬停可看说明。最需要改的是：</p>
+    <table>
+      <tr><th>分组 / 字段</th><th>说明</th></tr>
+      <tr><td>评论自动回复 →<br><code>random_replies</code></td><td>自动回复评论的内容。多句用<strong>英文分号</strong> <code>;</code> 分隔则随机选一句；只填一句就固定回这句。<code>auto_send_comment_text</code> 是留空时的兜底文本，建议保持一致。</td></tr>
+      <tr><td>私信自动回复 →<br><code>random_replies</code></td><td>私信回复话术，把 <code>example.com</code> 换成你自己的链接；同样支持 <code>;</code> 分隔多条。</td></tr>
+      <tr><td>私信自动回复 →<br><code>trigger_keywords</code></td><td>触发关键词，例如 <code>["666"]</code> 只回含 666 的私信；填 <code>[]</code> 则回复所有新私信。</td></tr>
+      <tr><td>各分组 →<br><code>*_target</code> 开关</td><td><code>1</code> 开启、<code>0</code> 关闭。不想启用某项自动操作（例如自动隐藏视频），把对应开关设为 0。</td></tr>
+      <tr><td>各分组 →<br><code>task_interval</code></td><td>轮询间隔（秒）。数值越小反应越快，但<strong>不建议调太小</strong>，避免触发微信风控。</td></tr>
+    </table>
+  </div></div>
+  <div class="step"><div class="dot">3</div><div class="body">
+    <b>点「保存配置」，再关闭配置台</b>
+    <p>保存是逐行回写 <code>config.toml</code>，原有注释和格式都会保留；页面底部会显示保存结果，也可用「重新读取」核对、「查看最近运行日志」看日志。改完按 <span class="kbd">Ctrl</span>+<span class="kbd">C</span> 关闭配置台窗口。</p>
+  </div></div>
+  <div class="box info"><b>也可以用记事本</b><p>右键 <code>config.toml</code> → 用记事本打开，改完保存（保持 UTF-8 编码）。网页配置台和记事本改的是同一个文件。</p></div>
+  <div class="box warn"><b>生效时机</b><p>配置<strong>只在主程序启动时读取</strong>。如果主程序已经在跑，改完配置必须按 <span class="kbd">Ctrl</span>+<span class="kbd">C</span> 停掉、再双击 <code>start.bat</code> 重启才生效。重启不需要重新扫码。</p></div>
+</section>
+
+<section id="s3">
+  <h2><span class="num">3</span>扫码绑定自己的视频号 <span class="pill">核心</span></h2>
+  <div class="step"><div class="dot">1</div><div class="body">
+    <b>双击 <code>start.bat</code> 启动</b>
+    <p>因为文件夹里还没有 <code>caches\</code>，程序检测到「无已登录账号」，会<strong>直接进入扫码流程</strong>，不需要任何菜单操作。</p>
+  </div></div>
+  <div class="step"><div class="dot">2</div><div class="body">
+    <b>找到二维码</b>
+    <p>程序会在同一文件夹生成 <code>login_qrcode.png</code>；同时命令行窗口会打印字符版二维码和一行登录链接。Windows 终端的字符二维码可能显示错乱，<strong>以图片为准</strong>。</p>
+    <p>日志会提示：<code>QR code image saved to ./login_qrcode.png</code> 与 <code>Login URL ...</code>。</p>
+  </div></div>
+  <div class="step"><div class="dot">3</div><div class="body">
+    <b>用微信扫码并确认</b>
+    <p>打开 <code>login_qrcode.png</code>，用<strong>你自己要绑定的那个微信</strong> →「扫一扫」→ 扫描图片 → 在手机上点 <strong>确认登录</strong>。</p>
+    <p>若图片扫不出来，把窗口里那行 <code>https://channels.weixin.qq.com/mobile/confirm_login.html?token=...</code> 链接复制到微信里打开并确认。</p>
+  </div></div>
+  <div class="step"><div class="dot">4</div><div class="body">
+    <b>看到这几行日志即绑定成功</b>
+    <pre><code>WAITING_SCAN                       （等待扫码）
+SCANNED_WAITING_CONFIRM            （已扫码，等待手机确认）
+SUCCESS - Login successful         （登录成功）
+Starting Video Assistant loop...   （自动任务开始循环）</code></pre>
+    <p>之后窗口会安静地持续运行，隔一会儿才有一行日志，这是正常的轮询状态，<strong>保持窗口开着</strong>即可。</p>
+  </div></div>
+  <div class="box ok"><b>绑定后</b><p>登录态保存为 <code>caches\&lt;你的视频号昵称&gt;.json</code>，以后启动<strong>免扫码</strong>。再次启动时窗口会出现账号选择菜单：<span class="kbd">↑</span> <span class="kbd">↓</span> 选中已缓存账号按 <span class="kbd">Enter</span> 直接登录；想换号或加号，选 <code>Scan QR Code for new account</code> 再扫一次。</p></div>
+  <div class="box warn"><b>二维码有时效</b><p>停留太久显示过期时，按 <span class="kbd">Ctrl</span>+<span class="kbd">C</span> 停止后重新双击 <code>start.bat</code>，会生成一张新二维码（旧 <code>login_qrcode.png</code> 被覆盖）。登录成功后这张图片可以删掉。</p></div>
+</section>
+
+<section id="s4">
+  <h2><span class="num">4</span>验证功能是否真的在工作</h2>
+  <table>
+    <tr><th>功能</th><th>怎么测</th><th>成功标志</th></tr>
+    <tr><td>自动回复评论</td><td>用<strong>另一个微信</strong>在近 2 天的视频下评论一条，等 ≤120 秒</td><td>日志出现 <code>Replied to comment by ...</code>，评论区出现你的回复</td></tr>
+    <tr><td>自动回复私信</td><td>让另一个微信给视频号发一条含关键词（默认 <code>666</code>）的私信，等 ≤60 秒</td><td>日志出现 <code>Sent private message to ...</code>，对方收到话术</td></tr>
+    <tr><td>数据报告</td><td>运行约 5 分钟后查看 <code>视频数据\</code></td><td>生成 <code>report_*.txt</code>；按 <span class="kbd">Ctrl</span>+<span class="kbd">C</span> 优雅退出时还会导出 <code>video_stats_*.csv</code></td></tr>
+    <tr><td>视频自动隐藏</td><td>近 2 天视频播放量超过阈值（默认 5500）</td><td>日志出现 <code>Updated video ... visibility to 3</code>（仅自己可见）</td></tr>
+  </table>
+  <div class="box info"><b>查看日志的两种方式</b><p>① 直接打开 <code>logs\</code> 里当天最新的 <code>.log</code> 文件；② 在网页配置台页面底部点「查看最近运行日志」。想看更细的心跳与跳过原因，把 <code>verbose_logging</code> 设为 <code>1</code> 后重启。</p></div>
+  <p>默认任务周期：私信 60 秒 / 评论 120 秒 / 视频可见性 300 秒 / 心跳 60 秒 / 数据导出 3600 秒。所以<strong>不是实时秒回</strong>，等一两分钟属于正常。</p>
+</section>
+
+<section id="s5">
+  <h2><span class="num">5</span>日常操作</h2>
+  <ul>
+    <li><strong>停止程序</strong>：在黑色窗口按 <span class="kbd">Ctrl</span>+<span class="kbd">C</span>。程序会优雅退出并立即导出一次 CSV，不要直接点窗口右上角关闭。</li>
+    <li><strong>改配置</strong>：打开 <code>config_console.exe</code> → 改 → 保存 → 重启主程序（不用重新扫码）。</li>
+    <li><strong>换账号 / 重新绑定</strong>：启动时在账号菜单选 <code>Scan QR Code for new account</code>；或删除 <code>caches\</code> 里对应的 <code>.json</code> 后重启，即会回到扫码流程。</li>
+    <li><strong>多账号</strong>：每个扫码成功的账号会各自生成一个 <code>.json</code>，启动时用菜单切换，互不影响。</li>
+    <li><strong>搬家到别的电脑</strong>：只复制发布包原始的那 6 个文件即可，<strong>不要复制 <code>caches\</code></strong>；新机器上重新扫码绑定。</li>
+  </ul>
+</section>
+
+<section id="s6">
+  <h2><span class="num">6</span>常见问题</h2>
+  <table>
+    <tr><th>现象</th><th>处理</th></tr>
+    <tr><td>蓝色 SmartScreen 拦截 / 杀毒报毒</td><td>「更多信息 → 仍要运行」；杀毒软件加信任。属未签名程序常见提示。</td></tr>
+    <tr><td>提示 <code>'main.exe' is not recognized</code></td><td>说明目录里没有主程序：要么拿错了出包工具包（只有 <code>main.py</code>、<code>build_windows.bat</code> 等源码），要么没完整解压。正确发布包里必有 <code>main.exe</code> 和 <code>config_console.exe</code>，参见第 0 章「怎么确认没拿错包」。</td></tr>
+    <tr><td>双击 exe 闪退、一闪而过</td><td>改用 <code>start.bat</code> 启动，它会保留窗口并显示报错；同时确认 <code>config.toml</code>、<code>icon.png</code> 与 exe 在同一目录。</td></tr>
+    <tr><td>提示端口被占用 / 配置台打不开</td><td>说明已有一个 <code>config_console.exe</code> 在跑，关掉旧窗口再开；浏览器手动访问 <code>http://127.0.0.1:8765</code>。</td></tr>
+    <tr><td>一直停在 <code>WAITING_SCAN</code></td><td>二维码过期或没扫上，<span class="kbd">Ctrl</span>+<span class="kbd">C</span> 重启生成新码；确认网络正常、用的是要绑定的那个微信。</td></tr>
+    <tr><td>评论没有自动回复</td><td>依次检查：<code>comment_target = 1</code>；评论是<strong>别人</strong>发的（默认跳过账号本人）；评论在近 2 天内；该评论没被回过；等满 120 秒；把 <code>verbose_logging = 1</code> 看详细跳过原因。若视频号里能看到评论但日志仍无动作，可能是平台评论明细接口延迟，稍后重试。</td></tr>
+    <tr><td>私信没有自动回复</td><td>只处理<strong>程序启动之后</strong>收到的新私信，且为近 1 天；检查 <code>private_msg_target = 1</code>、<code>trigger_keywords</code> 是否命中（留空 <code>[]</code> 回复全部）；等满 60 秒。</td></tr>
+    <tr><td>保存配置后没变化</td><td>配置只在启动时读取，重启主程序。</td></tr>
+    <tr><td>窗口里中文乱码</td><td>用 <code>start.bat</code> 启动（已设置 UTF-8 代码页），不要直接双击 exe。</td></tr>
+    <tr><td>登录提示失败 / 反复要求扫码</td><td>删除 <code>caches\</code> 里对应 json 后重启重新扫码；查看 <code>logs\</code> 中具体报错。</td></tr>
+  </table>
+</section>
+
+<section id="s7">
+  <h2><span class="num">7</span>安全与合规提醒</h2>
+  <div class="box danger"><b>绝不能外发的内容</b><p><code>caches\</code> 里的 json 是你的<strong>视频号登录凭据</strong>，拿到它等同于拿到账号；<code>logs\</code>、<code>视频数据\</code> 含运营数据。需要把软件转给他人时，<strong>只发原始的那几个文件</strong>，不要压缩整个运行后的文件夹。</p></div>
+  <ul>
+    <li>本工具基于第三方非官方接口，请仅用于<strong>自己账号</strong>的辅助运营，风险自负。</li>
+    <li>不要把 <code>task_interval</code> 调得过小、不要高频批量操作，以免触发微信风控或限制登录。</li>
+    <li>自动回复内容请自行审核，避免直接对粉丝发送示例链接或不恰当的文案。</li>
+    <li>登录成功后的 <code>login_qrcode.png</code> 已无用，可删除。</li>
+  </ul>
+</section>
+
+<footer>微信视频号助手 (wx_video_sdk) v1.2.0 · Windows 版使用说明 · 可用浏览器「打印 → 另存为 PDF」转成 PDF 发送</footer>
+</div>
+</body>
+</html>

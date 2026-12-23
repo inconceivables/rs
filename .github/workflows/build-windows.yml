@@ -1,0 +1,57 @@
+name: Build Windows EXE
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'main.spec'
+      - 'main.py'
+      - 'config_server.py'
+      - 'wx_video_sdk/**'
+      - 'config.toml'
+      - 'icon.png'
+      - '使用说明.html'
+      - 'pyproject.toml'
+      - 'uv.lock'
+      - '.github/workflows/build-windows.yml'
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Sync dependencies
+        run: uv sync
+
+      - name: Generate ico
+        run: uv run python -c "from PIL import Image; Image.open('icon.png').save('icon.ico')"
+
+      - name: Build main.exe
+        run: uv run pyinstaller --clean main.spec
+
+      - name: Build config_console.exe
+        run: uv run pyinstaller -F -n config_console --hidden-import toml config_server.py
+
+      - name: Assemble release folder
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path release | Out-Null
+          Copy-Item dist/main.exe release/
+          Copy-Item dist/config_console.exe release/
+          Copy-Item config.toml release/
+          Copy-Item icon.png release/
+          Copy-Item start.bat release/
+          Copy-Item 使用说明.html release/
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: wx_video_sdk-windows-x64
+          path: release/
