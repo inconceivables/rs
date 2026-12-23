@@ -49,6 +49,7 @@ jobs:
           Copy-Item config.toml release/
           Copy-Item icon.png release/
           Copy-Item start.bat release/
+          Copy-Item config_console.bat release/
           Copy-Item 使用说明.html release/
 
       - name: Upload artifact

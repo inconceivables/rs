@@ -104,7 +104,8 @@
     <tr><th>文件</th><th>作用</th><th>要不要动</th></tr>
     <tr><td><code>使用说明.html</code></td><td>本说明文档，双击用浏览器打开</td><td>只读</td></tr>
     <tr><td><code>start.bat</code></td><td><strong>推荐启动入口</strong>，双击后自动切到本目录再启动主程序，窗口不会一闪而过</td><td>双击它</td></tr>
-    <tr><td><code>config_console.exe</code></td><td>网页配置台，双击后浏览器打开配置页面，可视化修改所有配置</td><td>双击它改配置</td></tr>
+    <tr><td><code>config_console.bat</code></td><td><strong>推荐的配置台入口</strong>，双击后切到本目录再启动配置台，窗口会一直开着，出错也能看到报错</td><td>双击它改配置</td></tr>
+    <tr><td><code>config_console.exe</code></td><td>网页配置台本体，由上面的 bat 调用</td><td>不用单独动</td></tr>
     <tr><td><code>main.exe</code></td><td>主程序，负责扫码登录与自动任务（也可直接双击，但推荐用 start.bat）</td><td>不用单独动</td></tr>
     <tr><td><code>config.toml</code></td><td>配置文件，也可直接用记事本编辑</td><td>按需修改</td></tr>
     <tr><td><code>icon.png</code></td><td>私信发图时的默认图片素材</td><td>可替换</td></tr>
@@ -143,7 +144,7 @@
   <div class="box danger"><b>务必先替换示例话术</b><p>默认配置里带着演示用的评论回复、关键词 <code>666</code> 和 <code>https://example.com/product-*</code> 示例商品链接。不改成自己的内容就直接使用，会把这些示例文字自动发给你的粉丝。</p></div>
   <div class="step"><div class="dot">1</div><div class="body">
     <b>打开网页配置台</b>
-    <p>双击 <code>config_console.exe</code>，浏览器会自动打开 <code>http://127.0.0.1:8765</code>；若没自动打开，手动在浏览器地址栏输入这个地址。配置台窗口需要保持开启。</p>
+    <p><strong>双击 <code>config_console.bat</code></strong>（不要直接双击 exe），浏览器会自动打开 <code>http://127.0.0.1:8765</code>；若没自动打开，手动在浏览器地址栏输入这个地址。那个黑色窗口会显示「配置台已启动：http://127.0.0.1:8765」，<strong>必须一直开着</strong>，关掉窗口端口就没了，浏览器会报 <code>ERR_CONNECTION_REFUSED</code>。</p>
     <p>页面顶部的 <strong>「关联账号」</strong> 卡片会列出当前目录 <code>caches\</code> 下已绑定的账号（只显示昵称，不显示登录凭据）。<strong>同一份 <code>config.toml</code> 对所有账号同时生效</strong>，保存后的提示也会写明作用于几个账号；新扫码绑定账号后点「刷新账号列表」即可看到。</p>
   </div></div>
   <div class="step"><div class="dot">2</div><div class="body">
@@ -212,10 +213,10 @@ Starting Video Assistant loop...   （自动任务开始循环）</code></pre>
   <h2><span class="num">5</span>日常操作</h2>
   <ul>
     <li><strong>停止程序</strong>：在黑色窗口按 <span class="kbd">Ctrl</span>+<span class="kbd">C</span>。程序会优雅退出并立即导出一次 CSV，不要直接点窗口右上角关闭。</li>
-    <li><strong>改配置</strong>：打开 <code>config_console.exe</code> → 改 → 保存 → 重启主程序（不用重新扫码）。</li>
+    <li><strong>改配置</strong>：双击 <code>config_console.bat</code> → 改 → 保存 → 重启主程序（不用重新扫码）。</li>
     <li><strong>加号 / 换号</strong>：启动时对「Bind a new account by QR code before starting?」选 Yes，即可连续扫码绑定多个新号（每次生成一张新的 <code>login_qrcode.png</code>，扫完一个再下一个）；删除 <code>caches\</code> 里对应的 <code>.json</code> 后重启则回到扫码流程。</li>
     <li><strong>多账号同时运行</strong>：每个扫码成功的账号各生成一个 <code>.json</code>；启动时在多选菜单里<strong>勾选任意多个</strong>，程序会在同一个窗口为每个账号开一个独立线程，共用一套 <code>config.toml</code> 话术，但各自的报告/CSV 写到 <code>视频数据\&lt;账号昵称&gt;\</code> 下互不覆盖。日志每行带账号名前缀；按 <span class="kbd">Ctrl</span>+<span class="kbd">C</span> 会一次性停止全部账号并各自导出一次 CSV。超过 8 个账号会打印风控提醒，建议不要调小任务间隔。</li>
-    <li><strong>搬家到别的电脑</strong>：只复制发布包原始的那 6 个文件即可，<strong>不要复制 <code>caches\</code></strong>；新机器上重新扫码绑定。</li>
+    <li><strong>搬家到别的电脑</strong>：只复制发布包原始的那 7 个文件即可，<strong>不要复制 <code>caches\</code></strong>；新机器上重新扫码绑定。</li>
   </ul>
 </section>
 
@@ -226,7 +227,7 @@ Starting Video Assistant loop...   （自动任务开始循环）</code></pre>
     <tr><td>蓝色 SmartScreen 拦截 / 杀毒报毒</td><td>「更多信息 → 仍要运行」；杀毒软件加信任。属未签名程序常见提示。</td></tr>
     <tr><td>提示 <code>'main.exe' is not recognized</code></td><td>说明目录里没有主程序：要么拿错了出包工具包（只有 <code>main.py</code>、<code>build_windows.bat</code> 等源码），要么没完整解压。正确发布包里必有 <code>main.exe</code> 和 <code>config_console.exe</code>，参见第 0 章「怎么确认没拿错包」。</td></tr>
     <tr><td>双击 exe 闪退、一闪而过</td><td>改用 <code>start.bat</code> 启动，它会保留窗口并显示报错；同时确认 <code>config.toml</code>、<code>icon.png</code> 与 exe 在同一目录。</td></tr>
-    <tr><td>打不开 <code>http://127.0.0.1:8765</code></td><td>这个地址是 <code>config_console.exe</code> 提供的本地网页服务，<strong>主程序不监听任何端口</strong>。必须先双击 <code>config_console.exe</code> 并保持它的窗口开启（正常会自动打开浏览器），再访问该地址；<code>127.0.0.1</code> 只在<strong>本机</strong>有效，不能从手机或其他电脑打开，也不能把链接发给别人。若窗口显示 <code>Config file not found</code>，说明 <code>config.toml</code> 没和 exe 放在同一目录。</td></tr>
+    <tr><td>打不开 <code>http://127.0.0.1:8765</code>，浏览器报 <code>ERR_CONNECTION_REFUSED</code></td><td>「拒绝连接」= <strong>8765 端口没有任何程序在监听</strong>，即配置台没启动或窗口已被关掉。双击 <code>config_console.bat</code> 并保持窗口开启（正常会显示「配置台已启动」），再刷新页面。这个地址是 <code>config_console.exe</code> 提供的本地网页服务，<strong>主程序不监听任何端口</strong>；<code>127.0.0.1</code> 只在<strong>本机</strong>有效，不能从手机或其他电脑打开。若窗口显示 <code>Config file not found</code>，说明 <code>config.toml</code> 没和 exe 放在同一目录；若双击后窗口一闪而过，检查 SmartScreen / 杀毒是否拦截了 <code>config_console.exe</code>。</td></tr>
     <tr><td>提示端口被占用 / 配置台打不开</td><td>说明已有一个 <code>config_console.exe</code> 在跑，关掉旧窗口再开；浏览器手动访问 <code>http://127.0.0.1:8765</code>。若浏览器开了系统代理，把 <code>127.0.0.1</code> 加入代理例外或暂时关闭代理。</td></tr>
     <tr><td>一直停在 <code>WAITING_SCAN</code></td><td>二维码过期或没扫上，<span class="kbd">Ctrl</span>+<span class="kbd">C</span> 重启生成新码；确认网络正常、用的是要绑定的那个微信。</td></tr>
     <tr><td>评论没有自动回复</td><td>依次检查：<code>comment_target = 1</code>；<strong>评论触发关键词</strong>（<code>trigger_keywords</code>）是否命中评论内容，留空 <code>[]</code> 才回复所有评论；评论是<strong>别人</strong>发的（默认跳过账号本人）；评论在近 2 天内；该评论没被回过；等满 120 秒；把 <code>verbose_logging = 1</code> 可看到 <code>Skip comment ... no trigger keyword hit</code>。若视频号里能看到评论但日志仍无动作，可能是平台评论明细接口延迟，稍后重试。</td></tr>

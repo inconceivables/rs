@@ -43,12 +43,14 @@ copy /Y "dist\config_console.exe" "WindowsRelease\" >nul
 copy /Y "config.toml" "WindowsRelease\" >nul
 copy /Y "icon.png" "WindowsRelease\" >nul
 copy /Y "start.bat" "WindowsRelease\" >nul
+copy /Y "config_console.bat" "WindowsRelease\" >nul
 copy /Y "*.html" "WindowsRelease\" >nul
 
 echo.
 echo [DONE] Output folder: WindowsRelease\
 echo   start.bat           launch entry, double click this to run
 echo   main.exe            main program
+echo   config_console.bat  config console launcher, keeps the window open
 echo   config_console.exe  web config console
 echo   config.toml         config file, keep it next to the exe
 echo   icon.png            image asset
