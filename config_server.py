@@ -29,6 +29,7 @@ else:
     ROOT = Path(__file__).resolve().parent
 CONFIG_PATH = ROOT / "config.toml"
 LOG_DIR = ROOT / "logs"
+CACHE_DIR = ROOT / "caches"
 PORT = 8765
 HOST = "127.0.0.1"
 
@@ -121,6 +122,10 @@ PAGE = """<!DOCTYPE html>
   .primary:hover { background:#06ad56; }
   .ghost { background:#eef0f3; color:var(--text); }
   .ghost:hover { background:#e3e6ea; }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; margin:10px 0 4px; }
+  .chip { background:var(--accent-soft); color:#067a3e; border:1px solid #bfe9d1;
+          border-radius:20px; padding:4px 12px; font-size:13px; }
+  .empty { color:var(--muted); font-size:13px; }
   details { margin-top:10px; }
   summary { cursor:pointer; color:var(--muted); font-size:13px; }
   pre { background:#f7f8fa; border:1px solid var(--line); border-radius:8px; padding:12px;
@@ -131,7 +136,14 @@ PAGE = """<!DOCTYPE html>
 <div class="wrap">
   <header><h1>微信视频号助手 · 配置台</h1><span class="sub">可视化编辑自动回复与任务参数</span></header>
   <div class="sub">配置文件：<span class="path" id="cfgpath">config.toml</span></div>
-  <div class="notice">保存后写入 config.toml；当前运行中的程序需<strong>重启</strong>才会加载新配置。修改不会自动发送任何消息。</div>
+  <div class="notice">保存后写入 config.toml；<strong>同一份配置对当前目录下所有账号同时生效</strong>，运行中的程序需<strong>重启</strong>才会加载新配置。修改不会自动发送任何消息。</div>
+  <div class="card">
+    <h2>关联账号 <span class="sub" id="acccount">…</span></h2>
+    <div class="desc">当前目录 caches 下已绑定的账号，多个账号可共用一个窗口与一份配置</div>
+    <div class="chips" id="accounts"></div>
+    <div class="empty" id="accounts-empty" style="display:none">尚未绑定账号：首次启动主程序扫码登录后，点下方按钮刷新即可看到。</div>
+    <button class="ghost" id="refresh-accounts" style="margin-top:10px;padding:6px 14px">刷新账号列表</button>
+  </div>
   <div id="form">加载中…</div>
   <details><summary>查看最近运行日志</summary><pre id="logs">（暂无日志）</pre></details>
 </div>
@@ -141,7 +153,7 @@ PAGE = """<!DOCTYPE html>
   <button class="primary" id="save">保存配置</button>
 </div></div>
 <script>
-let META = {}, VALUES = {};
+let META = {}, VALUES = {}, ACC_COUNT = 0;
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
@@ -177,6 +189,15 @@ async function load() {
   META = d.fields; VALUES = d.values; $('#cfgpath').textContent = d.path;
   render(); $('#status').textContent = '已读取当前配置';
 }
+async function loadAccounts() {
+  try {
+    const r = await fetch('/api/accounts'); const d = await r.json();
+    const list = d.accounts || []; ACC_COUNT = list.length;
+    $('#acccount').textContent = `(${list.length})`;
+    $('#accounts').innerHTML = list.map(a => `<span class="chip" title="${esc(a.file)}">${esc(a.name)}</span>`).join('');
+    $('#accounts-empty').style.display = list.length ? 'none' : 'block';
+  } catch (e) { $('#acccount').textContent = '(读取失败)'; }
+}
 function collect() {
   const out = {};
   document.querySelectorAll('section[data-sec]').forEach(sec => {
@@ -196,17 +217,38 @@ $('#save').onclick = async () => {
     const r = await fetch('/api/config', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({values:collect()})});
     const d = await r.json();
     if (!d.ok) throw new Error(d.error || '保存失败');
-    $('#status').textContent = `已保存 ${d.changed} 项，重启程序后生效`;
+    $('#status').textContent = `已保存 ${d.changed} 项，重启程序后生效` + (ACC_COUNT ? `（作用于 ${ACC_COUNT} 个账号）` : '');
     VALUES = collect();
   } catch (e) { $('#status').textContent = '错误：' + e.message; }
 };
 $('#reload').onclick = load;
+$('#refresh-accounts').onclick = loadAccounts;
 fetch('/api/logs').then(r=>r.json()).then(d=>{ if(d.logs) $('#logs').textContent = d.logs.join(''); });
-load();
+load(); loadAccounts();
 </script>
 </body>
 </html>
 """.replace("__SECTIONS__", json.dumps(SECTION_TITLES, ensure_ascii=False))
+
+
+def list_accounts():
+    """List bound account nicknames only - never expose cookies or uin."""
+    accounts = []
+    if not CACHE_DIR.exists():
+        return accounts
+    for path in sorted(CACHE_DIR.glob("*.json")):
+        nickname = ""
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+            for record in (data.get("_default") or {}).values():
+                auth = record.get("CACHE_AUTH") if isinstance(record, dict) else None
+                if isinstance(auth, dict) and auth.get("nick_name"):
+                    nickname = str(auth["nick_name"])
+                    break
+        except Exception:
+            pass
+        accounts.append({"name": nickname or path.stem, "file": path.name})
+    return accounts
 
 
 def serialize(ftype, value):
@@ -262,6 +304,8 @@ class Handler(BaseHTTPRequestHandler):
         elif self.path == "/api/config":
             payload = {"fields": FIELDS, "values": toml.load(CONFIG_PATH), "path": str(CONFIG_PATH)}
             self.reply(200, json.dumps(payload, ensure_ascii=False))
+        elif self.path == "/api/accounts":
+            self.reply(200, json.dumps({"accounts": list_accounts()}, ensure_ascii=False))
         elif self.path == "/api/logs":
             logs = []
             files = sorted(LOG_DIR.glob("*.log"), key=lambda p: p.stat().st_mtime) if LOG_DIR.exists() else []
