@@ -29,6 +29,7 @@ jobs:
 
           token = os.environ["GH_TOKEN"]
           repo = os.environ["REPO"]
+          current_run = int(os.environ.get("GITHUB_RUN_ID", "0"))
           api = f"https://api.github.com/repos/{repo}"
 
           def req(path, method="GET"):
@@ -58,15 +59,17 @@ jobs:
           keep = max(builds, key=lambda r: r["id"])
           print(f"KEEP run {keep['id']} ({keep['head_sha'][:7]}, {keep['created_at']})")
 
+          targets = [r for r in runs if r["id"] != keep["id"]]
+          # Delete other runs first, then this cleanup run itself last.
+          targets.sort(key=lambda r: r["id"] == current_run)
+
           deleted = 0
-          for r in runs:
-              if r["id"] == keep["id"]:
-                  continue
+          for r in targets:
               try:
                   req(f"/actions/runs/{r['id']}", "DELETE")
                   deleted += 1
-                  print(f"DELETED run {r['id']} ({r['name']}, {r['created_at']})")
+                  print(f"DELETED run {r['id']} ({r['name']}, {r['created_at']})", flush=True)
               except urllib.error.HTTPError as exc:
-                  print(f"SKIP run {r['id']}: HTTP {exc.code} {exc.read().decode('utf-8', 'replace')[:160]}")
-          print(f"Done: kept 1 successful build, deleted {deleted} old run(s).")
+                  print(f"SKIP run {r['id']}: HTTP {exc.code} {exc.read().decode('utf-8', 'replace')[:160]}", flush=True)
+          print(f"Done: kept 1 successful build, deleted {deleted} old run(s).", flush=True)
           PY
