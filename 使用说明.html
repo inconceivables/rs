@@ -224,7 +224,8 @@ Starting Video Assistant loop...   （自动任务开始循环）</code></pre>
     <tr><td>蓝色 SmartScreen 拦截 / 杀毒报毒</td><td>「更多信息 → 仍要运行」；杀毒软件加信任。属未签名程序常见提示。</td></tr>
     <tr><td>提示 <code>'main.exe' is not recognized</code></td><td>说明目录里没有主程序：要么拿错了出包工具包（只有 <code>main.py</code>、<code>build_windows.bat</code> 等源码），要么没完整解压。正确发布包里必有 <code>main.exe</code> 和 <code>config_console.exe</code>，参见第 0 章「怎么确认没拿错包」。</td></tr>
     <tr><td>双击 exe 闪退、一闪而过</td><td>改用 <code>start.bat</code> 启动，它会保留窗口并显示报错；同时确认 <code>config.toml</code>、<code>icon.png</code> 与 exe 在同一目录。</td></tr>
-    <tr><td>提示端口被占用 / 配置台打不开</td><td>说明已有一个 <code>config_console.exe</code> 在跑，关掉旧窗口再开；浏览器手动访问 <code>http://127.0.0.1:8765</code>。</td></tr>
+    <tr><td>打不开 <code>http://127.0.0.1:8765</code></td><td>这个地址是 <code>config_console.exe</code> 提供的本地网页服务，<strong>主程序不监听任何端口</strong>。必须先双击 <code>config_console.exe</code> 并保持它的窗口开启（正常会自动打开浏览器），再访问该地址；<code>127.0.0.1</code> 只在<strong>本机</strong>有效，不能从手机或其他电脑打开，也不能把链接发给别人。若窗口显示 <code>Config file not found</code>，说明 <code>config.toml</code> 没和 exe 放在同一目录。</td></tr>
+    <tr><td>提示端口被占用 / 配置台打不开</td><td>说明已有一个 <code>config_console.exe</code> 在跑，关掉旧窗口再开；浏览器手动访问 <code>http://127.0.0.1:8765</code>。若浏览器开了系统代理，把 <code>127.0.0.1</code> 加入代理例外或暂时关闭代理。</td></tr>
     <tr><td>一直停在 <code>WAITING_SCAN</code></td><td>二维码过期或没扫上，<span class="kbd">Ctrl</span>+<span class="kbd">C</span> 重启生成新码；确认网络正常、用的是要绑定的那个微信。</td></tr>
     <tr><td>评论没有自动回复</td><td>依次检查：<code>comment_target = 1</code>；评论是<strong>别人</strong>发的（默认跳过账号本人）；评论在近 2 天内；该评论没被回过；等满 120 秒；把 <code>verbose_logging = 1</code> 看详细跳过原因。若视频号里能看到评论但日志仍无动作，可能是平台评论明细接口延迟，稍后重试。</td></tr>
     <tr><td>私信没有自动回复</td><td>只处理<strong>程序启动之后</strong>收到的新私信，且为近 1 天；检查 <code>private_msg_target = 1</code>、<code>trigger_keywords</code> 是否命中（留空 <code>[]</code> 回复全部）；等满 60 秒。</td></tr>
