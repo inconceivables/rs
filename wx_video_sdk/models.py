@@ -26,10 +26,19 @@ class AutoSendCommentConfig:
     auto_send_comment_text: str = "感谢您的评论"
     task_interval: int = 120
     random_replies: str = ""
-    
+    # 关键词触发：空列表 = 回复所有评论；非空 = 仅回复内容命中任一关键词的评论
+    trigger_keywords: List[str] = field(default_factory=list)
+
     @property
     def random_replies_list(self) -> List[str]:
         return self.random_replies.split(";") if self.random_replies else []
+
+    def matches_trigger(self, content: str) -> bool:
+        """判断评论内容是否命中关键词。未配置关键词时一律返回 True。"""
+        if not self.trigger_keywords:
+            return True
+        text = (content or "").lower()
+        return any(kw.lower() in text for kw in self.trigger_keywords if kw)
 
 @dataclass
 class AutoSendPrivateMsgConfig:

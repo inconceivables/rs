@@ -53,6 +53,7 @@ FIELDS = {
         "auto_send_comment_days": ("int", "处理最近几天的评论", "0 表示不处理"),
         "auto_send_comment_text": ("str", "默认/兜底回复内容", "随机回复为空时使用"),
         "random_replies": ("str", "自动回复内容（重点）", "多条用英文分号 ; 分隔，随机选一条"),
+        "trigger_keywords": ("list", "评论触发关键词（重点）", "留空 = 回复所有评论；填了则仅回复内容包含任一关键词的评论。多个词用英文逗号分隔，不区分大小写"),
         "task_interval": ("int", "任务间隔（秒）", "每轮检查间隔"),
     },
     "auto_send_private_msg": {

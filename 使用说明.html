@@ -151,6 +151,7 @@
     <table>
       <tr><th>分组 / 字段</th><th>说明</th></tr>
       <tr><td>评论自动回复 →<br><code>random_replies</code></td><td>自动回复评论的内容。多句用<strong>英文分号</strong> <code>;</code> 分隔则随机选一句；只填一句就固定回这句。<code>auto_send_comment_text</code> 是留空时的兜底文本，建议保持一致。</td></tr>
+      <tr><td>评论自动回复 →<br><code>trigger_keywords</code> <span class="pill">新增</span></td><td><strong>只回复内容含指定关键词的评论</strong>。留空 <code>[]</code> = 回复所有评论（默认）；填了则命中任一关键词才回复。多个词用<strong>英文逗号</strong>分隔，不区分大小写、子串匹配，例如 <code>666, 链接</code> 时「我想要666」「求链接」都会触发。可在配置台直接编辑。</td></tr>
       <tr><td>私信自动回复 →<br><code>random_replies</code></td><td>私信回复话术，把 <code>example.com</code> 换成你自己的链接；同样支持 <code>;</code> 分隔多条。</td></tr>
       <tr><td>私信自动回复 →<br><code>trigger_keywords</code></td><td>触发关键词，例如 <code>["666"]</code> 只回含 666 的私信；填 <code>[]</code> 则回复所有新私信。</td></tr>
       <tr><td>各分组 →<br><code>*_target</code> 开关</td><td><code>1</code> 开启、<code>0</code> 关闭。不想启用某项自动操作（例如自动隐藏视频），把对应开关设为 0。</td></tr>
@@ -197,7 +198,7 @@ Starting Video Assistant loop...   （自动任务开始循环）</code></pre>
   <h2><span class="num">4</span>验证功能是否真的在工作</h2>
   <table>
     <tr><th>功能</th><th>怎么测</th><th>成功标志</th></tr>
-    <tr><td>自动回复评论</td><td>用<strong>另一个微信</strong>在近 2 天的视频下评论一条，等 ≤120 秒</td><td>日志出现 <code>Replied to comment by ...</code>，评论区出现你的回复</td></tr>
+    <tr><td>自动回复评论</td><td>用<strong>另一个微信</strong>在近 2 天的视频下评论一条（若设置了<strong>评论触发关键词</strong>，评论内容必须包含该关键词），等 ≤120 秒</td><td>日志出现 <code>Replied to comment by ...</code>；未命中的评论在详细日志里显示 <code>Skip comment ... no trigger keyword hit</code></td></tr>
     <tr><td>自动回复私信</td><td>让另一个微信给视频号发一条含关键词（默认 <code>666</code>）的私信，等 ≤60 秒</td><td>日志出现 <code>Sent private message to ...</code>，对方收到话术</td></tr>
     <tr><td>数据报告</td><td>运行约 5 分钟后查看 <code>视频数据\</code>（多账号时看 <code>视频数据\&lt;账号昵称&gt;\</code>）</td><td>生成 <code>report_*.txt</code>；按 <span class="kbd">Ctrl</span>+<span class="kbd">C</span> 优雅退出时还会导出 <code>video_stats_*.csv</code></td></tr>
     <tr><td>视频自动隐藏</td><td>近 2 天视频播放量超过阈值（默认 5500）</td><td>日志出现 <code>Updated video ... visibility to 3</code>（仅自己可见）</td></tr>
@@ -227,7 +228,7 @@ Starting Video Assistant loop...   （自动任务开始循环）</code></pre>
     <tr><td>打不开 <code>http://127.0.0.1:8765</code></td><td>这个地址是 <code>config_console.exe</code> 提供的本地网页服务，<strong>主程序不监听任何端口</strong>。必须先双击 <code>config_console.exe</code> 并保持它的窗口开启（正常会自动打开浏览器），再访问该地址；<code>127.0.0.1</code> 只在<strong>本机</strong>有效，不能从手机或其他电脑打开，也不能把链接发给别人。若窗口显示 <code>Config file not found</code>，说明 <code>config.toml</code> 没和 exe 放在同一目录。</td></tr>
     <tr><td>提示端口被占用 / 配置台打不开</td><td>说明已有一个 <code>config_console.exe</code> 在跑，关掉旧窗口再开；浏览器手动访问 <code>http://127.0.0.1:8765</code>。若浏览器开了系统代理，把 <code>127.0.0.1</code> 加入代理例外或暂时关闭代理。</td></tr>
     <tr><td>一直停在 <code>WAITING_SCAN</code></td><td>二维码过期或没扫上，<span class="kbd">Ctrl</span>+<span class="kbd">C</span> 重启生成新码；确认网络正常、用的是要绑定的那个微信。</td></tr>
-    <tr><td>评论没有自动回复</td><td>依次检查：<code>comment_target = 1</code>；评论是<strong>别人</strong>发的（默认跳过账号本人）；评论在近 2 天内；该评论没被回过；等满 120 秒；把 <code>verbose_logging = 1</code> 看详细跳过原因。若视频号里能看到评论但日志仍无动作，可能是平台评论明细接口延迟，稍后重试。</td></tr>
+    <tr><td>评论没有自动回复</td><td>依次检查：<code>comment_target = 1</code>；<strong>评论触发关键词</strong>（<code>trigger_keywords</code>）是否命中评论内容，留空 <code>[]</code> 才回复所有评论；评论是<strong>别人</strong>发的（默认跳过账号本人）；评论在近 2 天内；该评论没被回过；等满 120 秒；把 <code>verbose_logging = 1</code> 可看到 <code>Skip comment ... no trigger keyword hit</code>。若视频号里能看到评论但日志仍无动作，可能是平台评论明细接口延迟，稍后重试。</td></tr>
     <tr><td>私信没有自动回复</td><td>只处理<strong>程序启动之后</strong>收到的新私信，且为近 1 天；检查 <code>private_msg_target = 1</code>、<code>trigger_keywords</code> 是否命中（留空 <code>[]</code> 回复全部）；等满 60 秒。</td></tr>
     <tr><td>保存配置后没变化</td><td>配置只在启动时读取，重启主程序。</td></tr>
     <tr><td>窗口里中文乱码</td><td>用 <code>start.bat</code> 启动（已设置 UTF-8 代码页），不要直接双击 exe。</td></tr>

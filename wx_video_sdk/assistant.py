@@ -130,6 +130,11 @@ class WXVideoAssistant:
                 if not is_within_days(conf.auto_send_comment_days, time.time(), comment["commentCreatetime"]):
                     continue
 
+                # 关键词触发：未配置时保持原有行为（回复所有符合条件的评论）
+                if not conf.matches_trigger(str(comment.get("commentContent", "") or "")):
+                    logging.log(15, "Skip comment from %s: no trigger keyword hit", comment.get("commentNickname"))
+                    continue
+
                 is_self = comment["commentNickname"] == self.client.nick_name
                 if (conf.self_comment_target == 0 and not is_self) or (conf.self_comment_target == 1 and is_self):
                     reply = random.choice(conf.random_replies_list) if conf.random_replies_list else conf.auto_send_comment_text
