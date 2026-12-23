@@ -117,7 +117,7 @@
     <tr><td><code>login_qrcode.png</code></td><td>首次登录用的二维码图片（450×450），登录成功后可删除</td></tr>
     <tr><td><code>caches\</code></td><td>登录态缓存，例如 <code>caches\你的昵称.json</code>，之后启动免扫码</td></tr>
     <tr><td><code>logs\</code></td><td>运行日志，排查问题看这里</td></tr>
-    <tr><td><code>视频数据\</code></td><td>数据报告 <code>report_*.txt</code> 与 <code>video_stats_*.csv</code></td></tr>
+    <tr><td><code>视频数据\</code></td><td>数据报告 <code>report_*.txt</code> 与 <code>video_stats_*.csv</code>；多账号同时运行时会按账号昵称分子目录，互不覆盖</td></tr>
   </table>
 </section>
 
@@ -189,7 +189,7 @@ SUCCESS - Login successful         （登录成功）
 Starting Video Assistant loop...   （自动任务开始循环）</code></pre>
     <p>之后窗口会安静地持续运行，隔一会儿才有一行日志，这是正常的轮询状态，<strong>保持窗口开着</strong>即可。</p>
   </div></div>
-  <div class="box ok"><b>绑定后</b><p>登录态保存为 <code>caches\&lt;你的视频号昵称&gt;.json</code>，以后启动<strong>免扫码</strong>。再次启动时窗口会出现账号选择菜单：<span class="kbd">↑</span> <span class="kbd">↓</span> 选中已缓存账号按 <span class="kbd">Enter</span> 直接登录；想换号或加号，选 <code>Scan QR Code for new account</code> 再扫一次。</p></div>
+  <div class="box ok"><b>绑定后</b><p>登录态保存为 <code>caches\&lt;你的视频号昵称&gt;.json</code>，以后启动<strong>免扫码</strong>。再次启动时会先问「Bind a new account by QR code before starting?」（要不要再绑新号），接着列出所有已缓存账号的<strong>多选菜单</strong>：用 <span class="kbd">空格</span> 勾选、<span class="kbd">Enter</span> 开始，被勾选的账号会在<strong>同一个窗口里同时运行</strong>。日志每行带 <code>[账号昵称]</code> 前缀便于区分。</p></div>
   <div class="box warn"><b>二维码有时效</b><p>停留太久显示过期时，按 <span class="kbd">Ctrl</span>+<span class="kbd">C</span> 停止后重新双击 <code>start.bat</code>，会生成一张新二维码（旧 <code>login_qrcode.png</code> 被覆盖）。登录成功后这张图片可以删掉。</p></div>
 </section>
 
@@ -199,7 +199,7 @@ Starting Video Assistant loop...   （自动任务开始循环）</code></pre>
     <tr><th>功能</th><th>怎么测</th><th>成功标志</th></tr>
     <tr><td>自动回复评论</td><td>用<strong>另一个微信</strong>在近 2 天的视频下评论一条，等 ≤120 秒</td><td>日志出现 <code>Replied to comment by ...</code>，评论区出现你的回复</td></tr>
     <tr><td>自动回复私信</td><td>让另一个微信给视频号发一条含关键词（默认 <code>666</code>）的私信，等 ≤60 秒</td><td>日志出现 <code>Sent private message to ...</code>，对方收到话术</td></tr>
-    <tr><td>数据报告</td><td>运行约 5 分钟后查看 <code>视频数据\</code></td><td>生成 <code>report_*.txt</code>；按 <span class="kbd">Ctrl</span>+<span class="kbd">C</span> 优雅退出时还会导出 <code>video_stats_*.csv</code></td></tr>
+    <tr><td>数据报告</td><td>运行约 5 分钟后查看 <code>视频数据\</code>（多账号时看 <code>视频数据\&lt;账号昵称&gt;\</code>）</td><td>生成 <code>report_*.txt</code>；按 <span class="kbd">Ctrl</span>+<span class="kbd">C</span> 优雅退出时还会导出 <code>video_stats_*.csv</code></td></tr>
     <tr><td>视频自动隐藏</td><td>近 2 天视频播放量超过阈值（默认 5500）</td><td>日志出现 <code>Updated video ... visibility to 3</code>（仅自己可见）</td></tr>
   </table>
   <div class="box info"><b>查看日志的两种方式</b><p>① 直接打开 <code>logs\</code> 里当天最新的 <code>.log</code> 文件；② 在网页配置台页面底部点「查看最近运行日志」。想看更细的心跳与跳过原因，把 <code>verbose_logging</code> 设为 <code>1</code> 后重启。</p></div>
@@ -211,8 +211,8 @@ Starting Video Assistant loop...   （自动任务开始循环）</code></pre>
   <ul>
     <li><strong>停止程序</strong>：在黑色窗口按 <span class="kbd">Ctrl</span>+<span class="kbd">C</span>。程序会优雅退出并立即导出一次 CSV，不要直接点窗口右上角关闭。</li>
     <li><strong>改配置</strong>：打开 <code>config_console.exe</code> → 改 → 保存 → 重启主程序（不用重新扫码）。</li>
-    <li><strong>换账号 / 重新绑定</strong>：启动时在账号菜单选 <code>Scan QR Code for new account</code>；或删除 <code>caches\</code> 里对应的 <code>.json</code> 后重启，即会回到扫码流程。</li>
-    <li><strong>多账号</strong>：每个扫码成功的账号会各自生成一个 <code>.json</code>，启动时用菜单切换，互不影响。</li>
+    <li><strong>加号 / 换号</strong>：启动时对「Bind a new account by QR code before starting?」选 Yes，即可连续扫码绑定多个新号（每次生成一张新的 <code>login_qrcode.png</code>，扫完一个再下一个）；删除 <code>caches\</code> 里对应的 <code>.json</code> 后重启则回到扫码流程。</li>
+    <li><strong>多账号同时运行</strong>：每个扫码成功的账号各生成一个 <code>.json</code>；启动时在多选菜单里<strong>勾选任意多个</strong>，程序会在同一个窗口为每个账号开一个独立线程，共用一套 <code>config.toml</code> 话术，但各自的报告/CSV 写到 <code>视频数据\&lt;账号昵称&gt;\</code> 下互不覆盖。日志每行带账号名前缀；按 <span class="kbd">Ctrl</span>+<span class="kbd">C</span> 会一次性停止全部账号并各自导出一次 CSV。超过 8 个账号会打印风控提醒，建议不要调小任务间隔。</li>
     <li><strong>搬家到别的电脑</strong>：只复制发布包原始的那 6 个文件即可，<strong>不要复制 <code>caches\</code></strong>；新机器上重新扫码绑定。</li>
   </ul>
 </section>
