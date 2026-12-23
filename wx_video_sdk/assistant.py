@@ -32,11 +32,13 @@ class WXVideoAssistant:
             return
         logging.info("Loading historical interactions to prevent duplicate replies...")
         try:
-            # Private messages
+            # Private messages: mark sessions already replied to by this account as handled,
+            # so each conversation is auto-replied only on its first message.
             history_msgs = self.client.get_history_private_msgs()
-            reply_text = self.config.auto_send_private_msg.auto_send_private_msg
+            reply_texts = set(self.config.auto_send_private_msg.random_replies_list or [])
+            reply_texts.add(self.config.auto_send_private_msg.auto_send_private_msg)
             for msg in history_msgs:
-                if msg.get("rawContent") == reply_text:
+                if msg.get("rawContent") in reply_texts:
                     self.private_already_sender.add(msg.get("sessionId"))
 
             # Comments: skip any comment already replied to by this account
@@ -67,6 +69,10 @@ class WXVideoAssistant:
     def run_once(self):
         """Execute all enabled tasks once."""
         now = time.time()
+
+        # Cool down after platform rate limiting (-360) so requests stop piling up.
+        if now < self.client.rate_limit_until:
+            return
 
         # Heartbeat
         if self.should_run_task("heartbeat", self.config.run_config.heartbeat_interval):
@@ -150,6 +156,10 @@ class WXVideoAssistant:
         for msg in self.client.get_new_private_msgs():
             session_id = msg["sessionId"]
             if session_id in self.private_already_sender:
+                continue
+
+            # Never reply to messages sent by this account itself.
+            if msg.get("fromUsername") == self.client.finder_username:
                 continue
 
             if not is_within_days(conf.auto_send_msg_days, time.time(), msg["ts"]):

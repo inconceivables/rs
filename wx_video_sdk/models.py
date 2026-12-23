@@ -12,7 +12,7 @@ class RunConfig:
 
 @dataclass
 class AutoVideoVisibleConfig:
-    visible_target: int = 1
+    visible_target: int = 0
     auto_video_visible_days: int = 2
     max_video_count: int = 5500
     video_visible_type: int = 3

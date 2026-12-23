@@ -27,6 +27,7 @@ class WXVideoClient:
         self.login_cookie: Dict[str, Any] = {}
         self.finder_username = ""
         self.res_cookies: Optional[RequestsCookieJar] = None
+        self.rate_limit_until = 0.0
         self.cache_dir = cache_dir
         
         self.cache_handler = None
@@ -113,7 +114,17 @@ class WXVideoClient:
             logging.error(msg)
             raise WxAPIError(msg, err_code=err_code, err_msg=err_msg)
 
-        return res.get("data"), response
+        data = res.get("data")
+        if isinstance(data, dict):
+            base_resp = data.get("baseResp") or {}
+            if isinstance(base_resp, dict) and base_resp.get("errcode") not in (None, 0):
+                errcode = base_resp.get("errcode")
+                errmsg = base_resp.get("errmsg", "Unknown error")
+                logging.warning("API [%s] baseResp error %s: %s", msg_tip, errcode, errmsg)
+                if errcode == -360:
+                    self.rate_limit_until = max(self.rate_limit_until, time.time() + 90)
+                    logging.warning("Rate limited; pausing automated requests for 90 seconds to cool down.")
+        return data, response
 
     def login(self) -> bool:
         """

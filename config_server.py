@@ -42,7 +42,7 @@ FIELDS = {
         "verbose_logging": ("int", "详细日志", "0 关闭 / 1 开启"),
     },
     "auto_video_visible": {
-        "visible_target": ("int", "视频可见性管理", "0 关闭 / 1 开启"),
+        "visible_target": ("int", "视频可见性管理", "0 关闭（默认）/ 1 开启（高播放量视频自动隐藏）"),
         "auto_video_visible_days": ("int", "处理最近几天的视频", "按视频创建时间，0 表示不处理"),
         "max_video_count": ("int", "播放量阈值", "超过该值且满足天数条件才处理"),
         "video_visible_type": ("int", "目标可见性", "1 所有人可见 / 3 仅自己可见"),
@@ -55,7 +55,7 @@ FIELDS = {
         "auto_send_comment_text": ("str", "默认/兜底回复内容", "随机回复为空时使用"),
         "random_replies": ("str", "自动回复内容（重点）", "多条用英文分号 ; 分隔，随机选一条"),
         "trigger_keywords": ("list", "评论触发关键词（重点）", "留空 = 回复所有评论；填了则仅回复内容包含任一关键词的评论。多个词用英文逗号分隔，不区分大小写"),
-        "task_interval": ("int", "任务间隔（秒）", "每轮检查间隔"),
+        "task_interval": ("int", "任务间隔（秒）", "建议 10~30 秒；过小会触发平台限流（-360 操作过于频繁）；保存后自动生效"),
     },
     "auto_send_private_msg": {
         "private_msg_target": ("int", "私信自动回复", "0 关闭 / 1 开启"),
@@ -63,9 +63,9 @@ FIELDS = {
         "auto_send_msg_days": ("int", "处理最近几天的私信", "0 表示不处理"),
         "auto_send_private_msg": ("str", "默认/兜底私信内容", "随机回复为空时使用"),
         "auto_send_img_path": ("str", "图片文件路径", "相对当前运行目录"),
-        "task_interval": ("int", "任务间隔（秒）", ""),
+        "task_interval": ("int", "任务间隔（秒）", "每轮检查间隔，保存后自动生效"),
         "random_replies": ("str", "私信回复内容", "多条用英文分号 ; 分隔，随机选一条"),
-        "trigger_keywords": ("list", "触发关键词", "留空表示回复所有新私信；多个词用英文逗号分隔"),
+        "trigger_keywords": ("list", "触发关键词", "默认留空 = 回复所有新私信；填了则仅回含任一关键词的，多个词用英文逗号分隔"),
     },
     "data_export": {
         "export_target": ("int", "数据导出", "0 关闭 / 1 开启"),
@@ -123,8 +123,12 @@ PAGE = """<!DOCTYPE html>
   .ghost { background:#eef0f3; color:var(--text); }
   .ghost:hover { background:#e3e6ea; }
   .chips { display:flex; flex-wrap:wrap; gap:8px; margin:10px 0 4px; }
-  .chip { background:var(--accent-soft); color:#067a3e; border:1px solid #bfe9d1;
-          border-radius:20px; padding:4px 12px; font-size:13px; }
+  .chip { display:inline-flex; align-items:center; gap:6px;
+          background:var(--accent-soft); color:#067a3e; border:1px solid #bfe9d1;
+          border-radius:20px; padding:4px 8px 4px 12px; font-size:13px; }
+  .chip-del { background:transparent; color:#067a3e; border:0; border-radius:50%;
+              padding:0 4px; font-size:16px; line-height:1.1; font-weight:700; }
+  .chip-del:hover { background:#d3f2e0; color:var(--danger); }
   .empty { color:var(--muted); font-size:13px; }
   details { margin-top:10px; }
   summary { cursor:pointer; color:var(--muted); font-size:13px; }
@@ -136,10 +140,10 @@ PAGE = """<!DOCTYPE html>
 <div class="wrap">
   <header><h1>微信视频号助手 · 配置台</h1><span class="sub">可视化编辑自动回复与任务参数</span></header>
   <div class="sub">配置文件：<span class="path" id="cfgpath">config.toml</span></div>
-  <div class="notice">保存后写入 config.toml；<strong>同一份配置对当前目录下所有账号同时生效</strong>，运行中的程序需<strong>重启</strong>才会加载新配置。修改不会自动发送任何消息。</div>
+  <div class="notice">保存后写入 config.toml；<strong>同一份配置对当前目录下所有账号同时生效</strong>，正在运行的主程序会在 1 秒内<strong>自动加载新配置</strong>（无需重启、无需重新扫码）。修改不会自动发送任何消息。</div>
   <div class="card">
     <h2>关联账号 <span class="sub" id="acccount">…</span></h2>
-    <div class="desc">当前目录 caches 下已绑定的账号，多个账号可共用一个窗口与一份配置</div>
+    <div class="desc">当前目录 caches 下已绑定的账号，多个账号可共用一个窗口与一份配置；点账号右侧 × 可手动解绑</div>
     <div class="chips" id="accounts"></div>
     <div class="empty" id="accounts-empty" style="display:none">尚未绑定账号：首次启动主程序扫码登录后，点下方按钮刷新即可看到。</div>
     <button class="ghost" id="refresh-accounts" style="margin-top:10px;padding:6px 14px">刷新账号列表</button>
@@ -189,15 +193,35 @@ async function load() {
   META = d.fields; VALUES = d.values; $('#cfgpath').textContent = d.path;
   render(); $('#status').textContent = '已读取当前配置';
 }
+function renderAccounts(list) {
+  ACC_COUNT = list.length;
+  $('#acccount').textContent = `(${ACC_COUNT})`;
+  $('#accounts').innerHTML = list.map(a =>
+    `<span class="chip" title="${esc(a.file)}">${esc(a.name)}` +
+    `<button class="chip-del" data-file="${esc(a.file)}" data-name="${esc(a.name)}" title="解绑并删除本地登录凭据">×</button></span>`
+  ).join('');
+  $('#accounts-empty').style.display = ACC_COUNT ? 'none' : 'block';
+}
 async function loadAccounts() {
   try {
     const r = await fetch('/api/accounts'); const d = await r.json();
-    const list = d.accounts || []; ACC_COUNT = list.length;
-    $('#acccount').textContent = `(${list.length})`;
-    $('#accounts').innerHTML = list.map(a => `<span class="chip" title="${esc(a.file)}">${esc(a.name)}</span>`).join('');
-    $('#accounts-empty').style.display = list.length ? 'none' : 'block';
+    renderAccounts(d.accounts || []);
   } catch (e) { $('#acccount').textContent = '(读取失败)'; }
 }
+$('#accounts').addEventListener('click', async (ev) => {
+  const btn = ev.target.closest('.chip-del');
+  if (!btn) return;
+  const file = btn.dataset.file, name = btn.dataset.name;
+  if (!confirm(`确定解绑账号「${name}」吗？\n将删除 caches/${file}（本地登录凭据），下次需要重新扫码登录。\n正在运行的程序不受影响，重启后不再加载该账号。`)) return;
+  $('#status').textContent = `正在解绑 ${name}…`;
+  try {
+    const r = await fetch('/api/accounts/delete', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({file})});
+    const d = await r.json();
+    if (!d.ok) throw new Error(d.error || '解绑失败');
+    renderAccounts(d.accounts || []);
+    $('#status').textContent = `已解绑 ${name}，剩余 ${ACC_COUNT} 个账号`;
+  } catch (e) { $('#status').textContent = '错误：' + e.message; }
+});
 function collect() {
   const out = {};
   document.querySelectorAll('section[data-sec]').forEach(sec => {
@@ -217,7 +241,7 @@ $('#save').onclick = async () => {
     const r = await fetch('/api/config', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({values:collect()})});
     const d = await r.json();
     if (!d.ok) throw new Error(d.error || '保存失败');
-    $('#status').textContent = `已保存 ${d.changed} 项，重启程序后生效` + (ACC_COUNT ? `（作用于 ${ACC_COUNT} 个账号）` : '');
+    $('#status').textContent = `已保存 ${d.changed} 项，运行中的主程序会自动应用` + (ACC_COUNT ? `（作用于 ${ACC_COUNT} 个账号）` : '');
     VALUES = collect();
   } catch (e) { $('#status').textContent = '错误：' + e.message; }
 };
@@ -249,6 +273,18 @@ def list_accounts():
             pass
         accounts.append({"name": nickname or path.stem, "file": path.name})
     return accounts
+
+
+def delete_account(filename):
+    """Unbind one account by removing its cached login credentials."""
+    if not isinstance(filename, str) or not filename.endswith(".json") or "/" in filename or "\\" in filename:
+        raise ValueError("invalid account file")
+    cache_root = CACHE_DIR.resolve()
+    target = (cache_root / filename).resolve()
+    if target.parent != cache_root or not target.is_file():
+        raise FileNotFoundError("account file not found")
+    target.unlink()
+    return True
 
 
 def serialize(ftype, value):
@@ -316,17 +352,27 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(404, json.dumps({"error": "not found"}))
 
     def do_POST(self):
-        if self.path != "/api/config":
-            self.reply(404, json.dumps({"error": "not found"}))
-            return
         try:
             length = int(self.headers.get("Content-Length", 0))
-            body = json.loads(self.rfile.read(length).decode("utf-8"))
-            values = body.get("values") or {}
-            changed = save_config(values)
-            self.reply(200, json.dumps({"ok": True, "changed": changed}))
+            body = json.loads(self.rfile.read(length).decode("utf-8")) if length else {}
         except Exception as exc:
             self.reply(400, json.dumps({"ok": False, "error": str(exc)}, ensure_ascii=False))
+            return
+        if self.path == "/api/config":
+            try:
+                values = body.get("values") or {}
+                changed = save_config(values)
+                self.reply(200, json.dumps({"ok": True, "changed": changed}))
+            except Exception as exc:
+                self.reply(400, json.dumps({"ok": False, "error": str(exc)}, ensure_ascii=False))
+        elif self.path == "/api/accounts/delete":
+            try:
+                delete_account(body.get("file") or "")
+                self.reply(200, json.dumps({"ok": True, "accounts": list_accounts()}, ensure_ascii=False))
+            except Exception as exc:
+                self.reply(400, json.dumps({"ok": False, "error": str(exc)}, ensure_ascii=False))
+        else:
+            self.reply(404, json.dumps({"error": "not found"}))
 
 
 def main():

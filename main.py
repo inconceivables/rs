@@ -35,6 +35,7 @@ class App:
         self.assistants = []
         self.threads = []
         self._stopping = False
+        self._config_mtime = os.path.getmtime(self.config_path) if os.path.exists(self.config_path) else 0.0
 
         # Setup logging
         setLoggingDefaultConfig()
@@ -138,6 +139,32 @@ class App:
             sessions.append((client, filename))
         return sessions
 
+    def _reload_config_if_changed(self):
+        """Apply config.toml changes immediately, without restarting or re-logging in."""
+        try:
+            mtime = os.path.getmtime(self.config_path)
+        except OSError:
+            return
+        if mtime == self._config_mtime:
+            return
+        self._config_mtime = mtime
+        try:
+            new_config = AppConfig.load_from_toml(self.config_path)
+        except Exception as e:
+            logging.error("Config reload failed (keeping previous values): %s", e)
+            return
+
+        self.config = new_config
+        logging.getLogger().setLevel(15 if new_config.run_config.verbose_logging == 1 else logging.INFO)
+        for assistant in self.assistants:
+            cfg = copy.deepcopy(new_config)
+            # Keep this account's isolated export directory.
+            cfg.data_export.export_path = assistant.config.data_export.export_path
+            assistant.config = cfg
+            # Reset task timers so new intervals take effect right away.
+            assistant.last_task_time = {}
+        logging.info("Config reloaded from %s; applied to %d account(s)", self.config_path, len(self.assistants))
+
     def run(self):
         install_ssl_cert()
 
@@ -174,6 +201,7 @@ class App:
         try:
             while any(t.is_alive() for t in self.threads):
                 time.sleep(1)
+                self._reload_config_if_changed()
         except KeyboardInterrupt:
             self.handle_exit(signal.SIGINT, None)
         logging.info("All account loops stopped.")
