@@ -1,3 +1,4 @@
+# Builds the Windows release package on a GitHub-hosted Windows runner
 name: Build Windows EXE
 
 on:
