@@ -1,0 +1,72 @@
+# Keep only the newest successful Windows build, delete older workflow runs and artifacts.
+name: Keep Latest Windows Build Only
+
+on:
+  push:
+    paths:
+      - '.github/workflows/cleanup-old-runs.yml'
+  workflow_run:
+    workflows: ["Build Windows EXE"]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  cleanup:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Delete all runs except the newest successful build
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          python3 - <<'PY'
+          import json, os, sys, urllib.error, urllib.request
+
+          token = os.environ["GH_TOKEN"]
+          repo = os.environ["REPO"]
+          api = f"https://api.github.com/repos/{repo}"
+
+          def req(path, method="GET"):
+              request = urllib.request.Request(
+                  api + path,
+                  method=method,
+                  headers={
+                      "Authorization": f"Bearer {token}",
+                      "Accept": "application/vnd.github+json",
+                      "X-GitHub-Api-Version": "2022-11-28",
+                      "User-Agent": "keep-latest-windows-build",
+                  },
+              )
+              with urllib.request.urlopen(request, timeout=30) as resp:
+                  body = resp.read()
+                  return json.loads(body) if body else {}
+
+          runs = req("/actions/runs?per_page=100").get("workflow_runs", [])
+          builds = [
+              r for r in runs
+              if r.get("name") == "Build Windows EXE" and r.get("conclusion") == "success"
+          ]
+          if not builds:
+              print("No successful Windows build found; nothing deleted.")
+              sys.exit(0)
+
+          keep = max(builds, key=lambda r: r["id"])
+          print(f"KEEP run {keep['id']} ({keep['head_sha'][:7]}, {keep['created_at']})")
+
+          deleted = 0
+          for r in runs:
+              if r["id"] == keep["id"]:
+                  continue
+              try:
+                  req(f"/actions/runs/{r['id']}", "DELETE")
+                  deleted += 1
+                  print(f"DELETED run {r['id']} ({r['name']}, {r['created_at']})")
+              except urllib.error.HTTPError as exc:
+                  print(f"SKIP run {r['id']}: HTTP {exc.code} {exc.read().decode('utf-8', 'replace')[:160]}")
+          print(f"Done: kept 1 successful build, deleted {deleted} old run(s).")
+          PY
