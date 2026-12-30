@@ -8,12 +8,19 @@ Usage:
 Only binds to 127.0.0.1. Saving rewrites config.toml line by line so comments
 and formatting are preserved.
 """
+import base64
 import io
 import json
+import os
 import re
+import shutil
+import socket
+import struct
+import subprocess
 import sys
 import threading
 import time
+import urllib.request
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -35,6 +42,8 @@ LOG_DIR = ROOT / "logs"
 CACHE_DIR = ROOT / "caches"
 PORT = 8765
 HOST = "127.0.0.1"
+LOGIN_URL = "https://channels.weixin.qq.com/login.html"
+HOME_URL = "https://channels.weixin.qq.com/platform/"
 
 # section -> key -> (type, label, hint)
 FIELDS = {
@@ -126,9 +135,10 @@ PAGE = """<!DOCTYPE html>
   .ghost { background:#eef0f3; color:var(--text); }
   .ghost:hover { background:#e3e6ea; }
   .chips { display:flex; flex-wrap:wrap; gap:8px; margin:10px 0 4px; }
-  .chip { display:inline-flex; align-items:center; gap:6px;
+  .chip { display:inline-flex; align-items:center; gap:6px; cursor:pointer;
           background:var(--accent-soft); color:#067a3e; border:1px solid #bfe9d1;
           border-radius:20px; padding:4px 8px 4px 12px; font-size:13px; }
+  .chip:hover { background:#d3f2e0; border-color:#9edbb9; }
   .chip-rebind { background:transparent; color:#067a3e; border:0; border-radius:50%;
                  padding:0 3px; font-size:14px; line-height:1.1; font-weight:700; }
   .chip-rebind:hover { background:#d3f2e0; color:#067a3e; }
@@ -159,7 +169,7 @@ PAGE = """<!DOCTYPE html>
   <div class="notice">保存后写入 config.toml；<strong>同一份配置对当前目录下所有账号同时生效</strong>，正在运行的主程序会在 1 秒内<strong>自动加载新配置</strong>（无需重启、无需重新扫码）。修改不会自动发送任何消息。</div>
   <div class="card">
     <h2>关联账号 <span class="sub" id="acccount">…</span></h2>
-    <div class="desc">当前目录 caches 下已绑定的账号，多个账号可共用一个窗口与一份配置；点 <b>⟳</b> 重新扫码绑定（掉线/过期时用），点 <b>×</b> 手动解绑</div>
+    <div class="desc">当前目录 caches 下已绑定的账号，多个账号可共用一个窗口与一份配置；<b>点账号名</b>直接打开该账号的视频号后台（自动带入已保存的登录态，无需再扫码），点 <b>⟳</b> 重新扫码绑定（掉线/过期时用），点 <b>×</b> 手动解绑</div>
     <div class="chips" id="accounts"></div>
     <div class="empty" id="accounts-empty" style="display:none">尚未绑定账号：首次启动主程序扫码登录后，点下方按钮刷新即可看到。</div>
     <button class="ghost" id="refresh-accounts" style="margin-top:10px;padding:6px 14px">刷新账号列表</button>
@@ -225,7 +235,7 @@ function renderAccounts(list) {
   ACC_COUNT = list.length;
   $('#acccount').textContent = `(${ACC_COUNT})`;
   $('#accounts').innerHTML = list.map(a =>
-    `<span class="chip" title="${esc(a.file)}">${esc(a.name)}` +
+    `<span class="chip" data-file="${esc(a.file)}" data-name="${esc(a.name)}" title="点击打开「${esc(a.name)}」的视频号后台（自动带入登录态）">${esc(a.name)}` +
     `<button class="chip-rebind" data-file="${esc(a.file)}" data-name="${esc(a.name)}" title="重新扫码绑定该账号（掉线/过期时使用）">⟳</button>` +
     `<button class="chip-del" data-file="${esc(a.file)}" data-name="${esc(a.name)}" title="解绑并删除本地登录凭据">×</button></span>`
   ).join('');
@@ -241,16 +251,28 @@ $('#accounts').addEventListener('click', async (ev) => {
   const rebind = ev.target.closest('.chip-rebind');
   if (rebind) { openRebind(rebind.dataset.file, rebind.dataset.name); return; }
   const btn = ev.target.closest('.chip-del');
-  if (!btn) return;
-  const file = btn.dataset.file, name = btn.dataset.name;
-  if (!confirm(`确定解绑账号「${name}」吗？\n将删除 caches/${file}（本地登录凭据），下次需要重新扫码登录。\n正在运行的程序不受影响，重启后不再加载该账号。`)) return;
-  $('#status').textContent = `正在解绑 ${name}…`;
+  if (btn) {
+    const file = btn.dataset.file, name = btn.dataset.name;
+    if (!confirm(`确定解绑账号「${name}」吗？\n将删除 caches/${file}（本地登录凭据），下次需要重新扫码登录。\n正在运行的程序不受影响，重启后不再加载该账号。`)) return;
+    $('#status').textContent = `正在解绑 ${name}…`;
+    try {
+      const r = await fetch('/api/accounts/delete', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({file})});
+      const d = await r.json();
+      if (!d.ok) throw new Error(d.error || '解绑失败');
+      renderAccounts(d.accounts || []);
+      $('#status').textContent = `已解绑 ${name}，剩余 ${ACC_COUNT} 个账号`;
+    } catch (e) { $('#status').textContent = '错误：' + e.message; }
+    return;
+  }
+  const chip = ev.target.closest('.chip');
+  if (!chip) return;
+  const file = chip.dataset.file, name = chip.dataset.name;
+  $('#status').textContent = `正在打开「${name}」的视频号后台…`;
   try {
-    const r = await fetch('/api/accounts/delete', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({file})});
+    const r = await fetch('/api/accounts/open', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({file})});
     const d = await r.json();
-    if (!d.ok) throw new Error(d.error || '解绑失败');
-    renderAccounts(d.accounts || []);
-    $('#status').textContent = `已解绑 ${name}，剩余 ${ACC_COUNT} 个账号`;
+    if (!d.ok) throw new Error(d.error || '打开失败');
+    $('#status').textContent = d.message;
   } catch (e) { $('#status').textContent = '错误：' + e.message; }
 });
 
@@ -541,6 +563,287 @@ def cancel_rebind():
         return _session_public(_REBIND_SESSION)
 
 
+# --- Open the Channels web console with the cached login state injected ---
+class _CDPClient:
+    """Minimal RFC6455 WebSocket client for Chrome DevTools Protocol (stdlib only)."""
+
+    def __init__(self, ws_url):
+        from urllib.parse import urlparse
+        u = urlparse(ws_url)
+        self.sock = socket.create_connection((u.hostname, u.port or 80), timeout=10)
+        key = base64.b64encode(os.urandom(16)).decode("ascii")
+        req = (
+            f"GET {u.path} HTTP/1.1\r\n"
+            f"Host: {u.hostname}:{u.port}\r\n"
+            "Upgrade: websocket\r\n"
+            "Connection: Upgrade\r\n"
+            f"Sec-WebSocket-Key: {key}\r\n"
+            "Sec-WebSocket-Version: 13\r\n\r\n"
+        )
+        self.sock.sendall(req.encode("ascii"))
+        buf = b""
+        while b"\r\n\r\n" not in buf:
+            chunk = self.sock.recv(4096)
+            if not chunk:
+                raise RuntimeError("CDP handshake failed")
+            buf += chunk
+        head, _, self.buf = buf.partition(b"\r\n\r\n")
+        if b"101" not in head.split(b"\r\n")[0]:
+            raise RuntimeError("CDP upgrade rejected")
+        self.msg_id = 0
+
+    def _recv_exact(self, n):
+        while len(self.buf) < n:
+            chunk = self.sock.recv(65536)
+            if not chunk:
+                raise RuntimeError("CDP connection closed")
+            self.buf += chunk
+        out, self.buf = self.buf[:n], self.buf[n:]
+        return out
+
+    def _send_frame(self, payload, opcode=1):
+        data = payload.encode("utf-8") if isinstance(payload, str) else payload
+        mask = os.urandom(4)
+        n = len(data)
+        header = bytearray([0x80 | opcode])
+        if n < 126:
+            header.append(0x80 | n)
+        elif n < 65536:
+            header.append(0x80 | 126)
+            header += struct.pack("!H", n)
+        else:
+            header.append(0x80 | 127)
+            header += struct.pack("!Q", n)
+        header += mask
+        masked = bytes(b ^ mask[i % 4] for i, b in enumerate(data))
+        self.sock.sendall(bytes(header) + masked)
+
+    def _recv_message(self):
+        parts = []
+        while True:
+            b1, b2 = self._recv_exact(2)
+            fin = b1 & 0x80
+            opcode = b1 & 0x0F
+            length = b2 & 0x7F
+            if length == 126:
+                length = struct.unpack("!H", self._recv_exact(2))[0]
+            elif length == 127:
+                length = struct.unpack("!Q", self._recv_exact(8))[0]
+            mask = self._recv_exact(4) if (b2 & 0x80) else None
+            payload = self._recv_exact(length)
+            if mask:
+                payload = bytes(b ^ mask[i % 4] for i, b in enumerate(payload))
+            if opcode == 0x9:  # ping
+                self._send_frame(payload, opcode=0xA)
+                continue
+            if opcode == 0x8:
+                raise RuntimeError("CDP closed")
+            if opcode in (0x1, 0x2, 0x0):
+                parts.append(payload)
+            if fin and parts:
+                return b"".join(parts).decode("utf-8", "replace")
+
+    def call(self, method, params=None):
+        self.msg_id += 1
+        mid = self.msg_id
+        self._send_frame(json.dumps({"id": mid, "method": method, "params": params or {}}))
+        while True:
+            msg = json.loads(self._recv_message())
+            if msg.get("id") == mid:
+                if "error" in msg:
+                    raise RuntimeError(f"CDP {method}: {msg['error']}")
+                return msg.get("result", {})
+
+    def close(self):
+        try:
+            self.sock.close()
+        except Exception:
+            pass
+
+
+def _find_chromium_browser():
+    candidates = []
+    if sys.platform == "win32":
+        pf = os.environ.get("ProgramFiles", "")
+        pf86 = os.environ.get("ProgramFiles(x86)", "")
+        local = os.environ.get("LOCALAPPDATA", "")
+        candidates += [
+            os.path.join(pf86, r"Microsoft\Edge\Application\msedge.exe"),
+            os.path.join(pf, r"Microsoft\Edge\Application\msedge.exe"),
+            os.path.join(local, r"Microsoft\Edge\Application\msedge.exe"),
+            os.path.join(pf, r"Google\Chrome\Application\chrome.exe"),
+            os.path.join(pf86, r"Google\Chrome\Application\chrome.exe"),
+            os.path.join(local, r"Google\Chrome\Application\chrome.exe"),
+        ]
+    elif sys.platform == "darwin":
+        candidates += [
+            "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+            "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+            "/Applications/Chromium.app/Contents/MacOS/Chromium",
+            os.path.expanduser("~/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"),
+        ]
+    for name in ("google-chrome", "chromium", "chromium-browser", "microsoft-edge"):
+        found = shutil.which(name)
+        if found:
+            candidates.append(found)
+    for path in candidates:
+        if path and os.path.isfile(path):
+            return path
+    return None
+
+
+def _profile_dir(stem):
+    safe = re.sub(r"[^A-Za-z0-9._-]", "_", stem) or "default"
+    try:
+        path = ROOT / "browser_profiles" / safe
+        path.mkdir(parents=True, exist_ok=True)
+        return path
+    except OSError:
+        base = os.environ.get("LOCALAPPDATA") or os.path.expanduser("~")
+        path = Path(base) / "wx_video_sdk_browser_profiles" / safe
+        path.mkdir(parents=True, exist_ok=True)
+        return path
+
+
+def _pick_debug_port():
+    for port in range(9310, 9410):
+        try:
+            with socket.socket() as s:
+                s.bind(("127.0.0.1", port))
+                return port
+        except OSError:
+            continue
+    return 9310
+
+
+def _cdp_json(url, timeout=2):
+    with urllib.request.urlopen(url, timeout=timeout) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
+def open_account_in_browser(filename):
+    """Open channels.weixin.qq.com with this account's cached cookies already injected.
+
+    A dedicated Chromium profile per account keeps multiple accounts isolated and
+    avoids touching the user's everyday browser profile. Cookies never leave the
+    local process / local browser.
+    """
+    target = _safe_cache_path(filename)
+    try:
+        cache = json.loads(target.read_text(encoding="utf-8"))
+    except Exception as exc:
+        raise RuntimeError("读取账号缓存失败，请点 ⟳ 重新扫码绑定") from exc
+
+    cookies_text = ""
+    for rec in (cache.get("_default") or {}).values():
+        if isinstance(rec, dict) and rec.get("name") == "self" and rec.get("CACHE_COOKIES"):
+            cookies_text = str(rec["CACHE_COOKIES"])
+            break
+    pairs = []
+    for part in cookies_text.split(";"):
+        if "=" in part:
+            k, v = part.strip().split("=", 1)
+            if k and v:
+                pairs.append((k, v))
+    if not any(k == "sessionid" for k, _ in pairs):
+        raise RuntimeError("该账号没有可用的登录 Cookie，请先点 ⟳ 重新扫码绑定")
+
+    browser = _find_chromium_browser()
+    if not browser:
+        webbrowser.open(LOGIN_URL)
+        return {
+            "ok": True,
+            "mode": "manual",
+            "message": "未找到 Chrome/Edge，已在默认浏览器打开视频号登录页，请扫码一次",
+        }
+
+    profile = _profile_dir(target.stem)
+    port = _pick_debug_port()
+    args = [
+        browser,
+        f"--remote-debugging-port={port}",
+        "--remote-allow-origins=*",
+        f"--user-data-dir={profile}",
+        "--no-first-run",
+        "--no-default-browser-check",
+        "--disable-features=Translate",
+        "about:blank",
+    ]
+    try:
+        subprocess.Popen(
+            args,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            stdin=subprocess.DEVNULL,
+            close_fds=True,
+        )
+    except Exception as exc:
+        webbrowser.open(LOGIN_URL)
+        return {"ok": True, "mode": "manual", "message": "浏览器启动失败，已打开登录页，请扫码一次"}
+
+    ws_url = None
+    deadline = time.time() + 15
+    while time.time() < deadline:
+        active = profile / "DevToolsActivePort"
+        if active.is_file():
+            try:
+                lines = active.read_text().splitlines()
+                if lines and lines[0].strip().isdigit():
+                    port = int(lines[0].strip())
+            except Exception:
+                pass
+        try:
+            pages = _cdp_json(f"http://127.0.0.1:{port}/json/list")
+            page = next(
+                (p for p in pages if p.get("type") == "page" and "channels.weixin.qq.com" in (p.get("url") or "")),
+                None,
+            )
+            if not page:
+                page = next((p for p in pages if p.get("type") == "page"), None)
+            if page and page.get("webSocketDebuggerUrl"):
+                ws_url = page["webSocketDebuggerUrl"]
+                break
+        except Exception:
+            pass
+        time.sleep(0.3)
+
+    if not ws_url:
+        webbrowser.open(LOGIN_URL)
+        return {
+            "ok": True,
+            "mode": "manual",
+            "message": "浏览器调试通道暂不可用，已在默认浏览器打开登录页，请扫码一次",
+        }
+
+    cdp = _CDPClient(ws_url)
+    try:
+        cdp.call("Network.enable")
+        cdp.call("Network.setCookies", {
+            "cookies": [
+                {
+                    "name": k,
+                    "value": v,
+                    "domain": ".weixin.qq.com",
+                    "path": "/",
+                    "secure": True,
+                    "httpOnly": False,
+                    "sameSite": "None",
+                }
+                for k, v in pairs
+            ]
+        })
+        cdp.call("Page.enable")
+        cdp.call("Page.navigate", {"url": HOME_URL})
+    finally:
+        cdp.close()
+
+    return {
+        "ok": True,
+        "mode": "auto",
+        "message": f"已打开「{target.stem}」的视频号后台并带入登录态，无需扫码",
+    }
+
+
 def serialize(ftype, value):
     if ftype == "int":
         if isinstance(value, bool):
@@ -633,6 +936,11 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 delete_account(body.get("file") or "")
                 self.reply(200, json.dumps({"ok": True, "accounts": list_accounts()}, ensure_ascii=False))
+            except Exception as exc:
+                self.reply(400, json.dumps({"ok": False, "error": str(exc)}, ensure_ascii=False))
+        elif self.path == "/api/accounts/open":
+            try:
+                self.reply(200, json.dumps(open_account_in_browser(body.get("file") or ""), ensure_ascii=False))
             except Exception as exc:
                 self.reply(400, json.dumps({"ok": False, "error": str(exc)}, ensure_ascii=False))
         elif self.path == "/api/accounts/rebind/start":
