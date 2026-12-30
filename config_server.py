@@ -834,6 +834,14 @@ def open_account_in_browser(filename):
         })
         cdp.call("Page.enable")
         cdp.call("Page.navigate", {"url": HOME_URL})
+    except Exception as exc:
+        print("Open browser CDP error:", exc, flush=True)
+        webbrowser.open(HOME_URL)
+        return {
+            "ok": True,
+            "mode": "fallback",
+            "message": "已打开视频号后台页面；若显示扫码，请点账号旁的 ⟳ 重新绑定后再试",
+        }
     finally:
         cdp.close()
 
