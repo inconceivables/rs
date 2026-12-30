@@ -169,7 +169,7 @@ PAGE = """<!DOCTYPE html>
   <div class="notice">保存后写入 config.toml；<strong>同一份配置对当前目录下所有账号同时生效</strong>，正在运行的主程序会在 1 秒内<strong>自动加载新配置</strong>（无需重启、无需重新扫码）。修改不会自动发送任何消息。</div>
   <div class="card">
     <h2>关联账号 <span class="sub" id="acccount">…</span></h2>
-    <div class="desc">当前目录 caches 下已绑定的账号，多个账号可共用一个窗口与一份配置；<b>点账号名</b>直接打开该账号的视频号后台（自动带入已保存的登录态，无需再扫码），点 <b>⟳</b> 重新扫码绑定（掉线/过期时用），点 <b>×</b> 手动解绑</div>
+    <div class="desc">当前目录 caches 下已绑定的账号，多个账号可共用一个窗口与一份配置；<b>点账号名</b>在当前浏览器新开一个标签页打开该账号的视频号后台（自动带入已保存的登录态，无需再扫码），点 <b>⟳</b> 重新扫码绑定（掉线/过期时用），点 <b>×</b> 手动解绑</div>
     <div class="chips" id="accounts"></div>
     <div class="empty" id="accounts-empty" style="display:none">尚未绑定账号：首次启动主程序扫码登录后，点下方按钮刷新即可看到。</div>
     <button class="ghost" id="refresh-accounts" style="margin-top:10px;padding:6px 14px">刷新账号列表</button>
@@ -267,12 +267,13 @@ $('#accounts').addEventListener('click', async (ev) => {
   const chip = ev.target.closest('.chip');
   if (!chip) return;
   const file = chip.dataset.file, name = chip.dataset.name;
-  $('#status').textContent = `正在打开「${name}」的视频号后台…`;
+    $('#status').textContent = `正在打开「${name}」的视频号后台…`;
   try {
     const r = await fetch('/api/accounts/open', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({file})});
     const d = await r.json();
     if (!d.ok) throw new Error(d.error || '打开失败');
     $('#status').textContent = d.message;
+    if (d.mode === 'redirect' && d.url) window.open(d.url, '_blank');
   } catch (e) { $('#status').textContent = '错误：' + e.message; }
 });
 
@@ -721,19 +722,103 @@ def _cdp_json(url, timeout=2):
         return json.loads(resp.read().decode("utf-8"))
 
 
-def open_account_in_browser(filename):
-    """Open channels.weixin.qq.com with this account's cached cookies already injected.
+PORT_FILE = ROOT / ".console_cdp_port"
 
-    A dedicated Chromium profile per account keeps multiple accounts isolated and
-    avoids touching the user's everyday browser profile. Cookies never leave the
-    local process / local browser.
+
+def _console_profile():
+    return _profile_dir("console")
+
+
+def _get_console_debug_port():
+    """Return the CDP port of a live console browser, or None."""
+    try:
+        port = int(PORT_FILE.read_text(encoding="ascii").strip())
+        info = _cdp_json(f"http://127.0.0.1:{port}/json/version", timeout=1)
+        if info.get("webSocketDebuggerUrl"):
+            return port
+    except Exception:
+        pass
+    return None
+
+
+def launch_console_browser(url):
+    """Open the console in Chrome/Edge with a local CDP channel.
+
+    The console page and the Channels backend then live in the same browser
+    instance, so clicking an account only opens a new tab - no second browser
+    window and no redirect dance.
     """
+    browser = _find_chromium_browser()
+    if not browser:
+        webbrowser.open(url)
+        return None
+
+    port = _get_console_debug_port()
+    if port:
+        try:
+            info = _cdp_json(f"http://127.0.0.1:{port}/json/version", timeout=2)
+            ctrl = _CDPClient(info["webSocketDebuggerUrl"])
+            try:
+                ctrl.call("Target.createTarget", {"url": url})
+            finally:
+                ctrl.close()
+            return port
+        except Exception:
+            pass
+
+    profile = _console_profile()
+    port = _pick_debug_port()
+    args = [
+        browser,
+        f"--remote-debugging-port={port}",
+        "--remote-allow-origins=*",
+        f"--user-data-dir={profile}",
+        "--no-first-run",
+        "--no-default-browser-check",
+        "--disable-features=Translate",
+        url,
+    ]
+    try:
+        subprocess.Popen(
+            args,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            stdin=subprocess.DEVNULL,
+            close_fds=True,
+        )
+    except Exception:
+        webbrowser.open(url)
+        return None
+
+    deadline = time.time() + 12
+    while time.time() < deadline:
+        active = profile / "DevToolsActivePort"
+        if active.is_file():
+            try:
+                lines = active.read_text().splitlines()
+                if lines and lines[0].strip().isdigit():
+                    port = int(lines[0].strip())
+            except Exception:
+                pass
+        try:
+            info = _cdp_json(f"http://127.0.0.1:{port}/json/version", timeout=1)
+            if info.get("webSocketDebuggerUrl"):
+                PORT_FILE.write_text(str(port), encoding="ascii")
+                return port
+        except Exception:
+            pass
+        time.sleep(0.3)
+
+    webbrowser.open(url)
+    return None
+
+
+def _cookies_from_cache(filename):
     target = _safe_cache_path(filename)
     try:
         cache = json.loads(target.read_text(encoding="utf-8"))
     except Exception as exc:
         raise RuntimeError("读取账号缓存失败，请点 ⟳ 重新扫码绑定") from exc
-
     cookies_text = ""
     for rec in (cache.get("_default") or {}).values():
         if isinstance(rec, dict) and rec.get("name") == "self" and rec.get("CACHE_COOKIES"):
@@ -747,108 +832,79 @@ def open_account_in_browser(filename):
                 pairs.append((k, v))
     if not any(k == "sessionid" for k, _ in pairs):
         raise RuntimeError("该账号没有可用的登录 Cookie，请先点 ⟳ 重新扫码绑定")
+    return target, pairs
 
-    browser = _find_chromium_browser()
-    if not browser:
-        webbrowser.open(LOGIN_URL)
-        return {
-            "ok": True,
-            "mode": "manual",
-            "message": "未找到 Chrome/Edge，已在默认浏览器打开视频号登录页，请扫码一次",
-        }
 
-    profile = _profile_dir(target.stem)
-    port = _pick_debug_port()
-    args = [
-        browser,
-        f"--remote-debugging-port={port}",
-        "--remote-allow-origins=*",
-        f"--user-data-dir={profile}",
-        "--no-first-run",
-        "--no-default-browser-check",
-        "--disable-features=Translate",
-        "about:blank",
-    ]
+def open_account_in_browser(filename):
+    """Open the Channels backend in a new tab of the console's browser.
+
+    Injects this account's cached cookies into the same browser profile that is
+    showing the console, then creates and activates a new tab. No second browser
+    process is started. Cookies never appear in the web page or logs.
+    """
+    target, pairs = _cookies_from_cache(filename)
+    port = _get_console_debug_port()
+    fallback = {
+        "ok": True,
+        "mode": "redirect",
+        "url": HOME_URL,
+        "message": "已在新标签页打开视频号后台；若显示扫码，请在该浏览器扫码一次",
+    }
+    if not port:
+        return fallback
     try:
-        subprocess.Popen(
-            args,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-            stdin=subprocess.DEVNULL,
-            close_fds=True,
+        pages = _cdp_json(f"http://127.0.0.1:{port}/json/list", timeout=2)
+        page = next(
+            (p for p in pages if p.get("type") == "page" and f"127.0.0.1:{PORT}" in (p.get("url") or "")),
+            None,
         )
-    except Exception as exc:
-        webbrowser.open(LOGIN_URL)
-        return {"ok": True, "mode": "manual", "message": "浏览器启动失败，已打开登录页，请扫码一次"}
-
-    ws_url = None
-    deadline = time.time() + 15
-    while time.time() < deadline:
-        active = profile / "DevToolsActivePort"
-        if active.is_file():
-            try:
-                lines = active.read_text().splitlines()
-                if lines and lines[0].strip().isdigit():
-                    port = int(lines[0].strip())
-            except Exception:
-                pass
+        if not page:
+            page = next((p for p in pages if p.get("type") == "page"), None)
+        if not page:
+            raise RuntimeError("no browser tab available")
+        cdp = _CDPClient(page["webSocketDebuggerUrl"])
         try:
-            pages = _cdp_json(f"http://127.0.0.1:{port}/json/list")
-            page = next(
-                (p for p in pages if p.get("type") == "page" and "channels.weixin.qq.com" in (p.get("url") or "")),
-                None,
-            )
-            if not page:
-                page = next((p for p in pages if p.get("type") == "page"), None)
-            if page and page.get("webSocketDebuggerUrl"):
-                ws_url = page["webSocketDebuggerUrl"]
-                break
-        except Exception:
-            pass
-        time.sleep(0.3)
+            cdp.call("Network.enable")
+            cdp.call("Network.setCookies", {
+                "cookies": [
+                    {
+                        "name": k,
+                        "value": v,
+                        "domain": ".weixin.qq.com",
+                        "path": "/",
+                        "secure": True,
+                        "httpOnly": False,
+                        "sameSite": "None",
+                    }
+                    for k, v in pairs
+                ]
+            })
+        finally:
+            cdp.close()
 
-    if not ws_url:
-        webbrowser.open(LOGIN_URL)
-        return {
-            "ok": True,
-            "mode": "manual",
-            "message": "浏览器调试通道暂不可用，已在默认浏览器打开登录页，请扫码一次",
-        }
-
-    cdp = _CDPClient(ws_url)
-    try:
-        cdp.call("Network.enable")
-        cdp.call("Network.setCookies", {
-            "cookies": [
-                {
-                    "name": k,
-                    "value": v,
-                    "domain": ".weixin.qq.com",
-                    "path": "/",
-                    "secure": True,
-                    "httpOnly": False,
-                    "sameSite": "None",
-                }
-                for k, v in pairs
-            ]
-        })
-        cdp.call("Page.enable")
-        cdp.call("Page.navigate", {"url": HOME_URL})
+        info = _cdp_json(f"http://127.0.0.1:{port}/json/version", timeout=2)
+        ctrl = _CDPClient(info["webSocketDebuggerUrl"])
+        try:
+            # Cookies are shared across tabs in one browser profile; close any
+            # earlier Channels backend tab so switching accounts never mixes them.
+            for p in pages:
+                if p.get("type") == "page" and "channels.weixin.qq.com/platform" in (p.get("url") or ""):
+                    try:
+                        ctrl.call("Target.closeTarget", {"targetId": p["id"]})
+                    except Exception:
+                        pass
+            res = ctrl.call("Target.createTarget", {"url": HOME_URL})
+            ctrl.call("Target.activateTarget", {"targetId": res["targetId"]})
+        finally:
+            ctrl.close()
     except Exception as exc:
-        print("Open browser CDP error:", exc, flush=True)
-        webbrowser.open(HOME_URL)
-        return {
-            "ok": True,
-            "mode": "fallback",
-            "message": "已打开视频号后台页面；若显示扫码，请点账号旁的 ⟳ 重新绑定后再试",
-        }
-    finally:
-        cdp.close()
+        print("Open account tab error:", exc, flush=True)
+        return fallback
 
     return {
         "ok": True,
         "mode": "auto",
-        "message": f"已打开「{target.stem}」的视频号后台并带入登录态，无需扫码",
+        "message": f"已在当前浏览器新开标签页打开「{target.stem}」的视频号后台，无需扫码",
     }
 
 
@@ -973,7 +1029,7 @@ def main():
     print("按 Ctrl+C 停止")
     if "--no-browser" not in sys.argv:
         try:
-            webbrowser.open(url)
+            launch_console_browser(url)
         except Exception:
             pass
     try:

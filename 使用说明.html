@@ -144,9 +144,9 @@
   <div class="box danger"><b>务必先替换示例话术</b><p>默认配置里带着演示用的评论回复、关键词 <code>666</code> 和 <code>https://example.com/product-*</code> 示例商品链接。不改成自己的内容就直接使用，会把这些示例文字自动发给你的粉丝。</p></div>
   <div class="step"><div class="dot">1</div><div class="body">
     <b>打开网页配置台</b>
-    <p><strong>双击 <code>config_console.bat</code></strong>（不要直接双击 exe），浏览器会自动打开 <code>http://127.0.0.1:8765</code>；若没自动打开，手动在浏览器地址栏输入这个地址。那个黑色窗口会显示「配置台已启动：http://127.0.0.1:8765」，<strong>必须一直开着</strong>，关掉窗口端口就没了，浏览器会报 <code>ERR_CONNECTION_REFUSED</code>。</p>
+    <p><strong>双击 <code>config_console.bat</code></strong>（不要直接双击 exe），程序会自动用系统自带的 Edge/Chrome 打开 <code>http://127.0.0.1:8765</code>；若没自动打开，手动在浏览器地址栏输入这个地址。那个黑色窗口会显示「配置台已启动：http://127.0.0.1:8765」，<strong>必须一直开着</strong>，关掉窗口端口就没了，浏览器会报 <code>ERR_CONNECTION_REFUSED</code>。</p>
     <p>页面顶部的 <strong>「关联账号」</strong> 卡片会列出当前目录 <code>caches\</code> 下已绑定的账号（只显示昵称，不显示登录凭据）。<strong>同一份 <code>config.toml</code> 对所有账号同时生效</strong>，保存后的提示也会写明作用于几个账号；新扫码绑定账号后点「刷新账号列表」即可看到。</p>
-    <p><strong>点击账号名</strong>会直接打开该账号的视频号助手后台：程序把本机缓存的登录态自动带入系统自带的 Edge/Chrome（每个账号使用独立浏览器配置，多账号互不串号），<strong>打开就是已登录状态，无需再扫码</strong>；前提是本机已绑定过该账号且装有 Edge 或 Chrome。若找不到这类浏览器，会退回默认浏览器打开登录页，手动扫一次码即可。</p>
+    <p><strong>点击账号名</strong>会在<strong>当前这个浏览器里新开一个标签页</strong>直接打开该账号的视频号助手后台：程序自动把本机缓存的登录态带入配置台所在的 Edge/Chrome，<strong>一打开就是已登录状态，无需再扫码、不会多弹出一个浏览器窗口</strong>。切换账号时会自动关掉之前的后台标签页，避免不同账号登录态串号。前提是本机已绑定过该账号且装有 Edge 或 Chrome；若你是自己手动输地址打开配置台，会退回直接打开后台页，在该浏览器扫码一次后即可一键直达。</p>
     <p>账号后面的 <strong>⟳</strong> 是「重新扫码绑定」：如果提示登录过期 / 掉线，点它会在弹窗里生成二维码，用微信扫码并在手机上确认后，新的登录凭据会直接写回本地缓存，<strong>运行中的主程序 1 秒内自动切换过去，无需重启、无需去黑窗口操作</strong>；扫码前旧的登录凭据会先备份，取消或过期会自动恢复。账号后面的 <strong>×</strong> 是「解绑」：删除本地登录凭据，下次需重新扫码；正在运行的程序不受影响，重启后不再加载该账号。</p>
   </div></div>
   <div class="step"><div class="dot">2</div><div class="body">
