@@ -145,7 +145,8 @@
   <div class="step"><div class="dot">1</div><div class="body">
     <b>打开网页配置台</b>
     <p><strong>双击 <code>config_console.bat</code></strong>（不要直接双击 exe），浏览器会自动打开 <code>http://127.0.0.1:8765</code>；若没自动打开，手动在浏览器地址栏输入这个地址。那个黑色窗口会显示「配置台已启动：http://127.0.0.1:8765」，<strong>必须一直开着</strong>，关掉窗口端口就没了，浏览器会报 <code>ERR_CONNECTION_REFUSED</code>。</p>
-    <p>页面顶部的 <strong>「关联账号」</strong> 卡片会列出当前目录 <code>caches\</code> 下已绑定的账号（只显示昵称，不显示登录凭据）。<strong>同一份 <code>config.toml</code> 对所有账号同时生效</strong>，保存后的提示也会写明作用于几个账号；新扫码绑定账号后点「刷新账号列表」即可看到。如需移除某个账号，点该账号右侧的 <strong>×</strong> 并确认，即删除它在本地的登录凭据（下次需重新扫码）；正在运行的程序不受影响，重启后不再加载该账号。</p>
+    <p>页面顶部的 <strong>「关联账号」</strong> 卡片会列出当前目录 <code>caches\</code> 下已绑定的账号（只显示昵称，不显示登录凭据）。<strong>同一份 <code>config.toml</code> 对所有账号同时生效</strong>，保存后的提示也会写明作用于几个账号；新扫码绑定账号后点「刷新账号列表」即可看到。</p>
+    <p>账号后面的 <strong>⟳</strong> 是「重新扫码绑定」：如果提示登录过期 / 掉线，点它会在弹窗里生成二维码，用微信扫码并在手机上确认后，新的登录凭据会直接写回本地缓存，<strong>运行中的主程序 1 秒内自动切换过去，无需重启、无需去黑窗口操作</strong>；扫码前旧的登录凭据会先备份，取消或过期会自动恢复。账号后面的 <strong>×</strong> 是「解绑」：删除本地登录凭据，下次需重新扫码；正在运行的程序不受影响，重启后不再加载该账号。</p>
   </div></div>
   <div class="step"><div class="dot">2</div><div class="body">
     <b>改关键几项</b>

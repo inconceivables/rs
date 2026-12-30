@@ -1,4 +1,4 @@
-# Release 2026-12-23: auto-reload config, session-level private dedupe, rate-limit cooldown
+# Release 2026-12-30: web-console QR rebind with hot session reload
 import copy
 import logging
 import os
@@ -37,6 +37,7 @@ class App:
         self.threads = []
         self._stopping = False
         self._config_mtime = os.path.getmtime(self.config_path) if os.path.exists(self.config_path) else 0.0
+        self._cache_mtimes = {}
 
         # Setup logging
         setLoggingDefaultConfig()
@@ -166,6 +167,38 @@ class App:
             assistant.last_task_time = {}
         logging.info("Config reloaded from %s; applied to %d account(s)", self.config_path, len(self.assistants))
 
+    def _reload_sessions_if_changed(self):
+        """Apply refreshed login credentials written by the web console rebind flow."""
+        for assistant in self.assistants:
+            filename = getattr(assistant, "cache_file", None)
+            if not filename:
+                continue
+            path = os.path.join(CACHES_DIR, filename)
+            try:
+                mtime = os.path.getmtime(path)
+            except OSError:
+                continue
+            prev = self._cache_mtimes.get(filename)
+            self._cache_mtimes[filename] = mtime
+            if prev is None or mtime == prev:
+                continue
+            fresh = WXVideoClient(cache_file_path=path)
+            try:
+                if not fresh.login_with_cache():
+                    raise RuntimeError("no cached session")
+            except Exception as exc:
+                logging.warning("Failed to reload login session for %s: %s", filename, exc)
+                continue
+            client = assistant.client
+            client.cookie = fresh.cookie
+            client.res_cookies = fresh.res_cookies
+            client.login_cookie = fresh.login_cookie
+            client.finder_username = fresh.finder_username
+            client.uin = fresh.uin
+            client.nick_name = fresh.nick_name
+            client.cache_handler = fresh.cache_handler
+            logging.info("Reloaded login session for %s from %s", client.nick_name, filename)
+
     def run(self):
         install_ssl_cert()
 
@@ -188,6 +221,11 @@ class App:
         for client, filename in sessions:
             cfg = self._account_config(client.nick_name, filename)
             assistant = WXVideoAssistant(client, cfg)
+            assistant.cache_file = filename
+            try:
+                self._cache_mtimes[filename] = os.path.getmtime(os.path.join(CACHES_DIR, filename))
+            except OSError:
+                pass
             self.assistants.append(assistant)
             thread = threading.Thread(
                 target=assistant.start_loop,
@@ -203,6 +241,7 @@ class App:
             while any(t.is_alive() for t in self.threads):
                 time.sleep(1)
                 self._reload_config_if_changed()
+                self._reload_sessions_if_changed()
         except KeyboardInterrupt:
             self.handle_exit(signal.SIGINT, None)
         logging.info("All account loops stopped.")

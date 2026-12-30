@@ -38,7 +38,7 @@ jobs:
         run: uv run pyinstaller --clean main.spec
 
       - name: Build config_console.exe
-        run: uv run pyinstaller -F -n config_console --hidden-import toml config_server.py
+        run: uv run pyinstaller -F -n config_console --hidden-import toml --hidden-import wx_video_sdk --hidden-import wx_video_sdk.api_fields --hidden-import wx_video_sdk.cache --hidden-import qrcode config_server.py
 
       - name: Assemble release folder
         shell: pwsh

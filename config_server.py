@@ -8,9 +8,12 @@ Usage:
 Only binds to 127.0.0.1. Saving rewrites config.toml line by line so comments
 and formatting are preserved.
 """
+import io
 import json
 import re
 import sys
+import threading
+import time
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -126,9 +129,22 @@ PAGE = """<!DOCTYPE html>
   .chip { display:inline-flex; align-items:center; gap:6px;
           background:var(--accent-soft); color:#067a3e; border:1px solid #bfe9d1;
           border-radius:20px; padding:4px 8px 4px 12px; font-size:13px; }
+  .chip-rebind { background:transparent; color:#067a3e; border:0; border-radius:50%;
+                 padding:0 3px; font-size:14px; line-height:1.1; font-weight:700; }
+  .chip-rebind:hover { background:#d3f2e0; color:#067a3e; }
   .chip-del { background:transparent; color:#067a3e; border:0; border-radius:50%;
               padding:0 4px; font-size:16px; line-height:1.1; font-weight:700; }
   .chip-del:hover { background:#d3f2e0; color:var(--danger); }
+  .modal { position:fixed; inset:0; background:rgba(20,24,30,.45); display:flex;
+           align-items:center; justify-content:center; z-index:100; padding:20px; }
+  .modal-box { background:#fff; border-radius:14px; padding:24px 26px; max-width:380px; width:100%;
+               box-shadow:0 18px 48px rgba(0,0,0,.18); }
+  .modal-box h2 { font-size:17px; margin:0 0 6px; }
+  .qr-wrap { display:flex; justify-content:center; margin:16px 0 10px; }
+  .qr-wrap img { width:240px; height:240px; border:1px solid var(--line); border-radius:8px; background:#fff; }
+  .rb-status { text-align:center; font-size:13px; color:var(--text); min-height:22px; margin:8px 0 16px; }
+  .rb-actions { display:flex; justify-content:center; gap:10px; }
+  .rb-actions button { padding:8px 16px; font-size:13px; }
   .empty { color:var(--muted); font-size:13px; }
   details { margin-top:10px; }
   summary { cursor:pointer; color:var(--muted); font-size:13px; }
@@ -143,13 +159,25 @@ PAGE = """<!DOCTYPE html>
   <div class="notice">保存后写入 config.toml；<strong>同一份配置对当前目录下所有账号同时生效</strong>，正在运行的主程序会在 1 秒内<strong>自动加载新配置</strong>（无需重启、无需重新扫码）。修改不会自动发送任何消息。</div>
   <div class="card">
     <h2>关联账号 <span class="sub" id="acccount">…</span></h2>
-    <div class="desc">当前目录 caches 下已绑定的账号，多个账号可共用一个窗口与一份配置；点账号右侧 × 可手动解绑</div>
+    <div class="desc">当前目录 caches 下已绑定的账号，多个账号可共用一个窗口与一份配置；点 <b>⟳</b> 重新扫码绑定（掉线/过期时用），点 <b>×</b> 手动解绑</div>
     <div class="chips" id="accounts"></div>
     <div class="empty" id="accounts-empty" style="display:none">尚未绑定账号：首次启动主程序扫码登录后，点下方按钮刷新即可看到。</div>
     <button class="ghost" id="refresh-accounts" style="margin-top:10px;padding:6px 14px">刷新账号列表</button>
   </div>
   <div id="form">加载中…</div>
   <details><summary>查看最近运行日志</summary><pre id="logs">（暂无日志）</pre></details>
+</div>
+<div class="modal" id="rebind-modal" style="display:none">
+  <div class="modal-box">
+    <h2 id="rb-title">重新扫码绑定</h2>
+    <div class="sub" id="rb-hint">用微信扫描下方二维码并确认登录；成功后主程序会自动使用新登录态，无需重启。</div>
+    <div class="qr-wrap"><img id="rb-qr" alt="登录二维码"></div>
+    <div class="rb-status" id="rb-status">加载中…</div>
+    <div class="rb-actions">
+      <button class="ghost" id="rb-refresh">刷新二维码</button>
+      <button class="ghost" id="rb-cancel">取消</button>
+    </div>
+  </div>
 </div>
 <div class="bar"><div class="bar-in">
   <span class="status" id="status">就绪</span>
@@ -198,6 +226,7 @@ function renderAccounts(list) {
   $('#acccount').textContent = `(${ACC_COUNT})`;
   $('#accounts').innerHTML = list.map(a =>
     `<span class="chip" title="${esc(a.file)}">${esc(a.name)}` +
+    `<button class="chip-rebind" data-file="${esc(a.file)}" data-name="${esc(a.name)}" title="重新扫码绑定该账号（掉线/过期时使用）">⟳</button>` +
     `<button class="chip-del" data-file="${esc(a.file)}" data-name="${esc(a.name)}" title="解绑并删除本地登录凭据">×</button></span>`
   ).join('');
   $('#accounts-empty').style.display = ACC_COUNT ? 'none' : 'block';
@@ -209,6 +238,8 @@ async function loadAccounts() {
   } catch (e) { $('#acccount').textContent = '(读取失败)'; }
 }
 $('#accounts').addEventListener('click', async (ev) => {
+  const rebind = ev.target.closest('.chip-rebind');
+  if (rebind) { openRebind(rebind.dataset.file, rebind.dataset.name); return; }
   const btn = ev.target.closest('.chip-del');
   if (!btn) return;
   const file = btn.dataset.file, name = btn.dataset.name;
@@ -222,6 +253,59 @@ $('#accounts').addEventListener('click', async (ev) => {
     $('#status').textContent = `已解绑 ${name}，剩余 ${ACC_COUNT} 个账号`;
   } catch (e) { $('#status').textContent = '错误：' + e.message; }
 });
+
+let rbTimer = null, rbFile = '', rbName = '';
+const RB_TEXT = {
+  IDLE: '', WAITING_SCAN: '等待微信扫码…',
+  SCANNED_WAITING_CONFIRM: '已扫码，请在手机上点「确认登录」…',
+  SUCCESS: '绑定成功！主程序会自动加载新登录态，无需重启。',
+  EXPIRED: '二维码已过期，请点「刷新二维码」',
+  CANCELLED: '已取消', NO_ACCOUNT: '该微信未开通视频号，请换一个微信扫码',
+  TIMEOUT: '等待超时，请点「刷新二维码」'
+};
+async function openRebind(file, name) {
+  rbFile = file; rbName = name;
+  $('#rb-title').textContent = `重新扫码绑定：${name}`;
+  $('#rb-hint').textContent = '用微信扫描下方二维码并确认登录；成功后主程序会自动使用新登录态，无需重启。';
+  $('#rb-status').textContent = '正在生成二维码…';
+  $('#rebind-modal').style.display = 'flex';
+  try {
+    const r = await fetch('/api/accounts/rebind/start', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({file})});
+    const d = await r.json();
+    if (!d.ok && !d.status) throw new Error(d.error || '生成失败');
+    $('#rb-qr').src = '/api/accounts/rebind/qrcode?t=' + Date.now();
+    $('#rb-status').textContent = RB_TEXT[d.status] || d.error || d.status;
+    startRebindPoll();
+  } catch (e) { $('#rb-status').textContent = '错误：' + e.message; }
+}
+function startRebindPoll() {
+  clearInterval(rbTimer);
+  rbTimer = setInterval(async () => {
+    try {
+      const d = await (await fetch('/api/accounts/rebind/status')).json();
+      $('#rb-status').textContent = RB_TEXT[d.status] || d.error || d.status;
+      if (d.status === 'SUCCESS') {
+        clearInterval(rbTimer);
+        $('#rb-hint').textContent = `已更新为「${d.nickname || rbName}」的登录凭据；主程序会自动应用，无需重启。`;
+        loadAccounts();
+        $('#status').textContent = `账号「${d.nickname || rbName}」重新绑定成功，已自动生效`;
+      } else if (['EXPIRED','CANCELLED','NO_ACCOUNT','TIMEOUT','IDLE'].includes(d.status)) {
+        clearInterval(rbTimer);
+      }
+    } catch (e) {}
+  }, 2000);
+}
+$('#rb-refresh').onclick = async () => {
+  clearInterval(rbTimer);
+  await fetch('/api/accounts/rebind/cancel', {method:'POST'});
+  openRebind(rbFile, rbName);
+};
+$('#rb-cancel').onclick = async () => {
+  clearInterval(rbTimer);
+  await fetch('/api/accounts/rebind/cancel', {method:'POST'});
+  $('#rebind-modal').style.display = 'none';
+  $('#status').textContent = `已取消重新绑定 ${rbName}`;
+};
 function collect() {
   const out = {};
   document.querySelectorAll('section[data-sec]').forEach(sec => {
@@ -287,6 +371,176 @@ def delete_account(filename):
     return True
 
 
+# --- Rebind an existing account via QR code inside the web console ---
+_REBIND_LOCK = threading.Lock()
+_REBIND_SESSION = None
+_REBIND_TTL = 240
+
+
+def _safe_cache_path(filename):
+    if not isinstance(filename, str) or not filename.endswith(".json") or "/" in filename or "\\" in filename:
+        raise ValueError("invalid account file")
+    cache_root = CACHE_DIR.resolve()
+    target = (cache_root / filename).resolve()
+    if target.parent != cache_root or not target.is_file():
+        raise FileNotFoundError("account file not found")
+    return target
+
+
+def _session_public(session):
+    if not session:
+        return {"status": "IDLE"}
+    return {
+        "status": session["status"],
+        "error": session.get("error", ""),
+        "file": session["file"],
+        "nickname": session.get("nickname", ""),
+        "url": session.get("url", ""),
+    }
+
+
+def _restore_backup(session):
+    backup_path = session.get("backup_path")
+    target = session.get("target")
+    if backup_path and target and backup_path.is_file():
+        try:
+            target.write_bytes(backup_path.read_bytes())
+        except Exception as exc:
+            print("Rebind backup restore failed:", exc, flush=True)
+    if backup_path and backup_path.is_file():
+        try:
+            backup_path.unlink()
+        except Exception:
+            pass
+
+
+def _finish_rebind(session, status, error=""):
+    global _REBIND_SESSION
+    with _REBIND_LOCK:
+        if _REBIND_SESSION is not session:
+            return
+        if status == "SUCCESS":
+            backup_path = session.get("backup_path")
+            if backup_path and backup_path.is_file():
+                try:
+                    backup_path.unlink()
+                except Exception:
+                    pass
+        else:
+            _restore_backup(session)
+        session["status"] = status
+        session["error"] = error
+
+
+def _rebind_worker(session, client):
+    from wx_video_sdk.api_fields import WxVApiFields
+    from wx_video_sdk.cache import CacheHandler
+
+    started = time.time()
+    while True:
+        with _REBIND_LOCK:
+            if _REBIND_SESSION is not session or session["status"] in ("CANCELLED", "SUCCESS"):
+                return
+        if time.time() - started > _REBIND_TTL:
+            _finish_rebind(session, "TIMEOUT", "等待超时，请刷新二维码")
+            return
+        try:
+            data, res = client.request(
+                WxVApiFields.Auth.auth_login_status,
+                ext_data={"token": session["token"]},
+                ext_params={"token": session["token"]},
+                use_params=True,
+            )
+            state = (data.get("status"), data.get("acctStatus"))
+            if state == (1, 1):
+                client.cookie = res.cookies.get_dict()
+                client.res_cookies = res.cookies
+                target = session["target"]
+                # Start from a clean cache file so auth_data and cookies are both refreshed.
+                if target.exists():
+                    target.unlink()
+                client.cache_handler = CacheHandler(str(target))
+                client._fetch_and_save_auth_data()
+                with _REBIND_LOCK:
+                    if _REBIND_SESSION is session:
+                        session["nickname"] = client.nick_name
+                _finish_rebind(session, "SUCCESS")
+                print(f"Rebind succeeded: {session['file']} -> {client.nick_name}", flush=True)
+                return
+            terminal = {(4, 0): "EXPIRED", (3, 0): "CANCELLED", (5, 2): "NO_ACCOUNT"}
+            if state in terminal:
+                _finish_rebind(session, terminal[state], "请刷新二维码重试")
+                return
+            with _REBIND_LOCK:
+                if _REBIND_SESSION is session:
+                    session["status"] = "SCANNED_WAITING_CONFIRM" if state == (5, 1) else "WAITING_SCAN"
+        except Exception as exc:
+            print("Rebind poll error:", exc, flush=True)
+        time.sleep(2)
+
+
+def start_rebind(filename):
+    global _REBIND_SESSION
+    target = _safe_cache_path(filename)
+    with _REBIND_LOCK:
+        now = time.time()
+        if _REBIND_SESSION:
+            prev_status = _REBIND_SESSION["status"]
+            if prev_status not in ("SUCCESS", "EXPIRED", "CANCELLED", "NO_ACCOUNT", "TIMEOUT"):
+                if now - _REBIND_SESSION["started_at"] < _REBIND_TTL:
+                    return _session_public(_REBIND_SESSION)
+            _restore_backup(_REBIND_SESSION)
+
+        from qrcode import QRCode
+        from wx_video_sdk import WXVideoClient
+        from wx_video_sdk.api_fields import WxVApiFields
+
+        backup_path = target.with_name(target.name + ".bak")
+        backup_path.write_bytes(target.read_bytes())
+        client = WXVideoClient()
+        try:
+            data, _ = client.request(WxVApiFields.Auth.auth_login_code)
+        except Exception:
+            backup_path.unlink(missing_ok=True)
+            raise
+        token = data.get("token")
+        if not token:
+            backup_path.unlink(missing_ok=True)
+            raise RuntimeError("无法获取登录二维码，请稍后重试")
+        url = f"https://channels.weixin.qq.com/mobile/confirm_login.html?token={token}"
+        qr = QRCode(box_size=10, border=2)
+        qr.add_data(url)
+        img = qr.make_image(fill_color="black", back_color="white")
+        buf = io.BytesIO()
+        img.save(buf, format="PNG")
+        session = {
+            "file": target.name,
+            "target": target,
+            "backup_path": backup_path,
+            "token": token,
+            "url": url,
+            "qr_png": buf.getvalue(),
+            "status": "WAITING_SCAN",
+            "error": "",
+            "started_at": now,
+            "nickname": "",
+        }
+        _REBIND_SESSION = session
+
+    threading.Thread(target=_rebind_worker, args=(session, client), daemon=True).start()
+    return _session_public(session)
+
+
+def cancel_rebind():
+    global _REBIND_SESSION
+    with _REBIND_LOCK:
+        if not _REBIND_SESSION:
+            return {"status": "IDLE"}
+        _restore_backup(_REBIND_SESSION)
+        _REBIND_SESSION["status"] = "CANCELLED"
+        return _session_public(_REBIND_SESSION)
+
+
 def serialize(ftype, value):
     if ftype == "int":
         if isinstance(value, bool):
@@ -342,6 +596,16 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(200, json.dumps(payload, ensure_ascii=False))
         elif self.path == "/api/accounts":
             self.reply(200, json.dumps({"accounts": list_accounts()}, ensure_ascii=False))
+        elif self.path == "/api/accounts/rebind/status":
+            with _REBIND_LOCK:
+                self.reply(200, json.dumps(_session_public(_REBIND_SESSION), ensure_ascii=False))
+        elif self.path.startswith("/api/accounts/rebind/qrcode"):
+            with _REBIND_LOCK:
+                png = _REBIND_SESSION.get("qr_png") if _REBIND_SESSION else None
+            if png:
+                self.reply(200, png, "image/png")
+            else:
+                self.reply(404, json.dumps({"error": "no active qrcode"}))
         elif self.path == "/api/logs":
             logs = []
             files = sorted(LOG_DIR.glob("*.log"), key=lambda p: p.stat().st_mtime) if LOG_DIR.exists() else []
@@ -371,6 +635,13 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(200, json.dumps({"ok": True, "accounts": list_accounts()}, ensure_ascii=False))
             except Exception as exc:
                 self.reply(400, json.dumps({"ok": False, "error": str(exc)}, ensure_ascii=False))
+        elif self.path == "/api/accounts/rebind/start":
+            try:
+                self.reply(200, json.dumps(start_rebind(body.get("file") or ""), ensure_ascii=False))
+            except Exception as exc:
+                self.reply(400, json.dumps({"ok": False, "error": str(exc)}, ensure_ascii=False))
+        elif self.path == "/api/accounts/rebind/cancel":
+            self.reply(200, json.dumps(cancel_rebind(), ensure_ascii=False))
         else:
             self.reply(404, json.dumps({"error": "not found"}))
 

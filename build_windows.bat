@@ -33,7 +33,7 @@ python -m PyInstaller --clean main.spec
 if errorlevel 1 goto :failed
 
 echo [4/5] Building config_console.exe ...
-python -m PyInstaller -F -n config_console --hidden-import toml config_server.py
+python -m PyInstaller -F -n config_console --hidden-import toml --hidden-import wx_video_sdk --hidden-import wx_video_sdk.api_fields --hidden-import wx_video_sdk.cache --hidden-import qrcode config_server.py
 if errorlevel 1 goto :failed
 
 echo [5/5] Assembling WindowsRelease ...
